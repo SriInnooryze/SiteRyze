@@ -9,3 +9,5 @@ apps/api/uploads-test/
 __pycache__/
 .venv/
 .env.local
+*.tsbuildinfo
+next-env.d.ts
