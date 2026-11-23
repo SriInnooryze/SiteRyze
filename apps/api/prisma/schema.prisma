@@ -34,7 +34,10 @@ model Business {
   industry    String?
   /// Audience, services, goal, style: collected by the details form in Stage 2.
   details     Json         @default("{}")
+  /// Logo shown in the site header. Uploaded by the owner or imported from LeadRyze.
   logoMediaId String?
+  /// Linked LeadRyze tenant, used to import branding. Set by an admin until the CRM link flow exists.
+  crmTenantId String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 

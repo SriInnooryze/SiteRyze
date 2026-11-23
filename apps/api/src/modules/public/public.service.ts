@@ -5,7 +5,7 @@ import { prisma } from "../../lib/prisma";
 export async function getPublishedSite(subdomain: string) {
   const site = await prisma.site.findUnique({
     where: { subdomain },
-    select: { name: true, theme: true, publishedVersionId: true },
+    select: { name: true, theme: true, publishedVersionId: true, business: { select: { logoMediaId: true } } },
   });
   if (!site?.publishedVersionId) throw notFound("Site");
   const version = await prisma.siteVersion.findUnique({
@@ -13,5 +13,11 @@ export async function getPublishedSite(subdomain: string) {
     select: { content: true, createdAt: true },
   });
   if (!version) throw notFound("Site");
-  return { name: site.name, theme: site.theme, content: version.content, publishedAt: version.createdAt };
+  return {
+    name: site.name,
+    theme: site.theme,
+    logoMediaId: site.business.logoMediaId,
+    content: version.content,
+    publishedAt: version.createdAt,
+  };
 }

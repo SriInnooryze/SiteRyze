@@ -14,7 +14,14 @@ function sniffType(buf: Buffer): string | null {
 
 const mediaSummary = { id: true, originalName: true, mimeType: true, size: true, licence: true, createdAt: true } as const;
 
-export async function upload(businessId: string, file: Express.Multer.File | undefined, licence?: string) {
+/** Anything with bytes and a name: a multer upload, or a logo fetched from the CRM. */
+export interface IncomingFile {
+  buffer: Buffer;
+  originalname: string;
+  size: number;
+}
+
+export async function upload(businessId: string, file: IncomingFile | undefined, licence?: string) {
   if (!file) throw badRequest("No file uploaded");
   const mimeType = sniffType(file.buffer);
   if (!mimeType || !ALLOWED_TYPES[mimeType]) throw badRequest("Only JPG, PNG or WebP images are allowed", "UNSUPPORTED_TYPE");
@@ -34,7 +41,11 @@ export function list(businessId: string) {
 export async function remove(businessId: string, id: string) {
   const media = await prisma.media.findFirst({ where: { id, businessId } });
   if (!media) throw notFound("File");
-  await prisma.media.delete({ where: { id } });
+  await prisma.$transaction([
+    // A deleted file can no longer be the logo.
+    prisma.business.updateMany({ where: { id: businessId, logoMediaId: id }, data: { logoMediaId: null } }),
+    prisma.media.delete({ where: { id } }),
+  ]);
   await storage.remove(media.storageKey);
 }
 

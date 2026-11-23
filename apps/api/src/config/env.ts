@@ -12,6 +12,10 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
   UPLOAD_DIR: z.string().default("./uploads"),
   MAX_UPLOAD_MB: z.coerce.number().default(5),
+  // LeadRyze CRM branding import. Leave empty until the endpoint is confirmed.
+  LEADRYZE_API_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
+  LEADRYZE_API_KEY: z.string().optional(),
+  LEADRYZE_LOGO_PATH: z.string().default("/api/internal/tenants/:tenantId/branding/logo"),
 });
 
 export const env = envSchema.parse(process.env);

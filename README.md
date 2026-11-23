@@ -78,6 +78,13 @@ and that fake image files are rejected.
 - **Media.** JPG, PNG or WebP only, checked by file signature, 5 MB limit. Stored on local
   disk behind `StorageDriver` (`apps/api/src/storage`) so S3 can be swapped in later.
 
+- **Logo.** One logo per business (`Business.logoMediaId`), shown in every site header.
+  The owner uploads it on the dashboard, or imports it from LeadRyze CRM branding
+  (`POST /api/business/logo/import-crm`). The import goes through
+  `src/integrations/leadryze.ts` and runs the same image checks as an upload. It needs
+  `Business.crmTenantId` set and `LEADRYZE_API_URL` / `LEADRYZE_API_KEY` in `.env`;
+  without them it returns 400 / 501.
+
 ## API module pattern
 
 Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`
@@ -89,4 +96,6 @@ lives in `prisma/schema.prisma`.
 - Stage 2: AI draft (needs the approved AI provider and cost limits).
 - Stage 3: visual editor and chat edits.
 - Stage 4: public renderer on subdomains, enquiry form submission.
+- LeadRyze link: confirm the LeadRyze endpoint and auth for fetching a tenant logo, and
+  how a SiteRyze business gets linked to its LeadRyze tenant (`crmTenantId`).
 - Open decisions: hosting, storage (S3), Redis, rate limiting.

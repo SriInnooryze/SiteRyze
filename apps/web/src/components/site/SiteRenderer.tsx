@@ -6,6 +6,7 @@ export type RenderMode = "preview" | "public";
 
 interface Props {
   siteName: string;
+  logoMediaId?: string | null;
   theme: Record<string, string>;
   pages: Page[];
   currentSlug: string;
@@ -18,7 +19,7 @@ interface Props {
  * and (in Stage 4) the public site. React escapes all text, and only these known
  * section types can render, so stored content can never inject HTML or scripts.
  */
-export function SiteRenderer({ siteName, theme, pages, currentSlug, onNavigate, mode }: Props) {
+export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug, onNavigate, mode }: Props) {
   const page = pages.find((p) => p.slug === currentSlug) ?? pages[0];
   const style = {
     "--primary": theme.primary ?? "#111827",
@@ -30,7 +31,17 @@ export function SiteRenderer({ siteName, theme, pages, currentSlug, onNavigate, 
   return (
     <div style={style} className="text-gray-900">
       <nav className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 text-white" style={{ background: "var(--primary)" }}>
-        <span className="font-semibold">{siteName}</span>
+        <div className="flex items-center gap-3">
+          {logoMediaId ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaUrl(logoMediaId)} alt={`${siteName} logo`} className="h-10 w-auto max-w-[160px] rounded bg-white object-contain p-1" />
+          ) : (
+            mode === "preview" && (
+              <span className="flex h-10 items-center rounded border border-dashed border-white/60 px-3 text-xs opacity-80">Your logo</span>
+            )
+          )}
+          <span className="font-semibold">{siteName}</span>
+        </div>
         <div className="flex flex-wrap gap-4 text-sm">
           {pages.map((p) => (
             <button key={p.slug} onClick={() => onNavigate?.(p.slug)} className={p.slug === page.slug ? "underline" : "opacity-80"}>

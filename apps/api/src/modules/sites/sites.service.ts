@@ -55,7 +55,8 @@ export async function getSite(businessId: string, siteId: string) {
   const draft = site.draftVersionId
     ? await prisma.siteVersion.findFirst({ where: { id: site.draftVersionId, businessId }, select: { id: true, content: true, createdAt: true } })
     : null;
-  return { site, draft };
+  const business = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { logoMediaId: true } });
+  return { site, draft, logoMediaId: business.logoMediaId };
 }
 
 /** Each save is a new immutable version; the draft pointer moves to it. */

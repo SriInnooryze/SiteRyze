@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { LogoCard } from "@/components/LogoCard";
 import { AppShell } from "@/components/RequireAuth";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/store/auth";
@@ -79,6 +80,8 @@ function Dashboard() {
           ))}
         </ul>
       </section>
+
+      <LogoCard />
 
       <section className="rounded-lg border bg-white p-6">
         <h2 className="mb-4 text-lg font-semibold">Create a site</h2>

@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
+import { setCrmClient } from "../src/integrations/leadryze";
 import { prisma } from "../src/lib/prisma";
 
 /**
@@ -155,5 +156,57 @@ describe("media", () => {
     const res = await request(app).get(`/api/media/${mediaA}/file`);
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toBe("image/png");
+  });
+});
+
+describe("logo", () => {
+  it("sets an uploaded image as the logo and shows it on the site and the public page", async () => {
+    const res = await request(app).put("/api/business/logo").set(auth(a.token)).send({ mediaId: mediaA });
+    expect(res.status).toBe(200);
+    expect(res.body.logoMediaId).toBe(mediaA);
+
+    const site = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    expect(site.body.logoMediaId).toBe(mediaA);
+    const pub = await request(app).get("/api/public/sites/alpha-pumps");
+    expect(pub.body.logoMediaId).toBe(mediaA);
+  });
+
+  it("B cannot use A's file as its logo", async () => {
+    const res = await request(app).put("/api/business/logo").set(auth(b.token)).send({ mediaId: mediaA });
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses CRM import when the business is not linked to LeadRyze", async () => {
+    const res = await request(app).post("/api/business/logo/import-crm").set(auth(b.token));
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("CRM_NOT_LINKED");
+  });
+
+  it("imports the logo from LeadRyze for a linked business", async () => {
+    const me = await request(app).get("/api/business").set(auth(b.token));
+    await prisma.business.update({ where: { id: me.body.id }, data: { crmTenantId: "lr-tenant-1" } });
+
+    setCrmClient(null);
+    expect((await request(app).post("/api/business/logo/import-crm").set(auth(b.token))).status).toBe(501);
+
+    const asked: string[] = [];
+    setCrmClient({ fetchLogo: async (id) => (asked.push(id), { data: PNG_1PX, filename: "logo.png" }) });
+    const res = await request(app).post("/api/business/logo/import-crm").set(auth(b.token));
+    expect(res.status).toBe(200);
+    expect(res.body.logoMediaId).toBeTruthy();
+    expect(asked).toEqual(["lr-tenant-1"]);
+  });
+
+  it("rejects a CRM logo that is not a real image", async () => {
+    setCrmClient({ fetchLogo: async () => ({ data: Buffer.from("<script>alert(1)</script>"), filename: "logo.svg" }) });
+    const res = await request(app).post("/api/business/logo/import-crm").set(auth(b.token));
+    expect(res.status).toBe(400);
+    setCrmClient(null);
+  });
+
+  it("deleting the logo file clears the logo", async () => {
+    await request(app).delete(`/api/media/${mediaA}`).set(auth(a.token)).expect(204);
+    const me = await request(app).get("/api/business").set(auth(a.token));
+    expect(me.body.logoMediaId).toBeNull();
   });
 });

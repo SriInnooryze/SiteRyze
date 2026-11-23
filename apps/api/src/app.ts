@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
 import { authRoutes } from "./modules/auth/auth.routes";
+import { businessRoutes } from "./modules/business/business.routes";
 import { layoutRoutes } from "./modules/layouts/layouts.routes";
 import { mediaRoutes } from "./modules/media/media.routes";
 import { publicRoutes } from "./modules/public/public.routes";
@@ -22,6 +23,7 @@ export function createApp() {
     res.json({ ok: true });
   });
   app.use("/api/auth", authRoutes);
+  app.use("/api/business", businessRoutes);
   app.use("/api/layouts", layoutRoutes);
   app.use("/api/sites", siteRoutes);
   app.use("/api/media", mediaRoutes);

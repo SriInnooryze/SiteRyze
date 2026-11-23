@@ -51,6 +51,7 @@ function Preview() {
       <div className={`mx-auto bg-white shadow ${mobile ? "my-6 w-[390px]" : "w-full"}`}>
         <SiteRenderer
           siteName={data.site.name}
+          logoMediaId={data.logoMediaId}
           theme={data.site.theme}
           pages={pages}
           currentSlug={slug}
