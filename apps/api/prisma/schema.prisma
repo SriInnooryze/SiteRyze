@@ -1,0 +1,171 @@
+// SiteRyze data model.
+// Rule: every business-owned table has `businessId`, and every query filters by the
+// businessId taken from the verified access token, never from the request body.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BusinessType {
+  B2B
+  B2C
+}
+
+enum Role {
+  OWNER
+  EDITOR
+}
+
+enum VersionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// The tenant. Created at sign-up together with its first (owner) user.
+model Business {
+  id          String       @id @default(cuid())
+  name        String
+  type        BusinessType
+  industry    String?
+  /// Audience, services, goal, style: collected by the details form in Stage 2.
+  details     Json         @default("{}")
+  logoMediaId String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  users     User[]
+  sites     Site[]
+  versions  SiteVersion[]
+  media     Media[]
+  enquiries Enquiry[]
+  aiUsage   AiUsage[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(OWNER)
+  createdAt    DateTime @default(now())
+
+  refreshTokens RefreshToken[]
+
+  @@index([businessId])
+}
+
+/// Refresh tokens are stored hashed and rotated on every refresh.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// One site per business in V1 (not enforced, so V2 can allow more).
+model Site {
+  id                 String   @id @default(cuid())
+  businessId         String
+  business           Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name               String
+  subdomain          String   @unique
+  layoutKey          String
+  theme              Json
+  /// Latest saved draft. Only the editor and preview read this.
+  draftVersionId     String?
+  /// What visitors see. The public renderer reads ONLY this.
+  publishedVersionId String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  versions  SiteVersion[]
+  enquiries Enquiry[]
+
+  @@index([businessId])
+}
+
+/// Immutable snapshot of the whole site's pages. Every save creates a new one.
+model SiteVersion {
+  id          String        @id @default(cuid())
+  siteId      String
+  site        Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  businessId  String
+  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status      VersionStatus @default(DRAFT)
+  /// { pages: Page[] } validated by siteContentSchema in @siteryze/shared
+  content     Json
+  createdById String?
+  createdAt   DateTime      @default(now())
+
+  @@index([siteId, createdAt])
+  @@index([businessId])
+}
+
+/// The approved layout library. Shared across businesses, not tenant-owned.
+model Layout {
+  key        String       @id
+  name       String
+  industry   String
+  type       BusinessType
+  /// Full LayoutDefinition from @siteryze/shared
+  definition Json
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model Media {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  storageKey   String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  /// Licence for stock images, as the brief requires. Null = owner's own file.
+  licence      String?
+  createdAt    DateTime @default(now())
+
+  @@index([businessId])
+}
+
+/// Created by the public enquiry form (Stage 4).
+model Enquiry {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  siteId     String
+  site       Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  name       String?
+  email      String?
+  phone      String?
+  company    String?
+  message    String?
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, createdAt])
+}
+
+/// Tracks AI calls per business so cost limits can be enforced (Stage 2).
+model AiUsage {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  action       String
+  tokens       Int
+  costEstimate Decimal? @db.Decimal(10, 4)
+  createdAt    DateTime @default(now())
+
+  @@index([businessId, createdAt])
+}

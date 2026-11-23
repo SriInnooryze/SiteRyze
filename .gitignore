@@ -1,0 +1,11 @@
+node_modules/
+.next/
+dist/
+.env
+.env.test
+apps/api/.pgdata/
+apps/api/uploads/
+apps/api/uploads-test/
+__pycache__/
+.venv/
+.env.local

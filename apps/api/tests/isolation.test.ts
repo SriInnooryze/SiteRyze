@@ -1,0 +1,159 @@
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../src/app";
+import { prisma } from "../src/lib/prisma";
+
+/**
+ * Stage 1 "done when": two different businesses can create and save sites
+ * without seeing each other's information.
+ */
+const app = createApp();
+const PNG_1PX = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+async function signUp(tag: string, type: "B2B" | "B2C") {
+  const res = await request(app)
+    .post("/api/auth/register")
+    .send({ businessName: `${tag} Ltd`, businessType: type, name: tag, email: `${tag}@example.com`, password: "password123" });
+  expect(res.status).toBe(201);
+  return { token: res.body.accessToken as string, cookie: res.headers["set-cookie"] as unknown as string[] };
+}
+
+const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+let a: { token: string; cookie: string[] };
+let b: { token: string; cookie: string[] };
+let siteA: string;
+let mediaA: string;
+
+beforeAll(async () => {
+  a = await signUp("alpha", "B2B");
+  b = await signUp("bravo", "B2C");
+
+  const site = await request(app)
+    .post("/api/sites")
+    .set(auth(a.token))
+    .send({ name: "Alpha site", subdomain: "alpha-pumps", layoutKey: "industrial-supplier" });
+  expect(site.status).toBe(201);
+  siteA = site.body.id;
+
+  const media = await request(app).post("/api/media").set(auth(a.token)).attach("file", PNG_1PX, "logo.png");
+  expect(media.status).toBe(201);
+  mediaA = media.body.id;
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe("auth", () => {
+  it("rejects requests without a token", async () => {
+    expect((await request(app).get("/api/sites")).status).toBe(401);
+  });
+
+  it("rejects a tampered token", async () => {
+    expect((await request(app).get("/api/sites").set(auth(a.token + "x"))).status).toBe(401);
+  });
+
+  it("refresh rotates the token, and reusing the old one fails", async () => {
+    const first = await request(app).post("/api/auth/refresh").set("Cookie", a.cookie);
+    expect(first.status).toBe(200);
+    expect(first.body.accessToken).toBeTruthy();
+    const reused = await request(app).post("/api/auth/refresh").set("Cookie", a.cookie);
+    expect(reused.status).toBe(401);
+  });
+
+  it("does not reveal whether an email exists", async () => {
+    const wrongPw = await request(app).post("/api/auth/login").send({ email: "alpha@example.com", password: "nope-nope" });
+    const noUser = await request(app).post("/api/auth/login").send({ email: "ghost@example.com", password: "nope-nope" });
+    expect(wrongPw.status).toBe(401);
+    expect(noUser.body).toEqual(wrongPw.body);
+  });
+});
+
+describe("business isolation", () => {
+  it("B does not see A's sites in its list", async () => {
+    const res = await request(app).get("/api/sites").set(auth(b.token));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  it("B cannot read, edit, list versions of, or publish A's site", async () => {
+    expect((await request(app).get(`/api/sites/${siteA}`).set(auth(b.token))).status).toBe(404);
+    expect((await request(app).get(`/api/sites/${siteA}/versions`).set(auth(b.token))).status).toBe(404);
+    expect((await request(app).post(`/api/sites/${siteA}/publish`).set(auth(b.token))).status).toBe(404);
+
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const save = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(b.token)).send({ content: own.body.draft.content });
+    expect(save.status).toBe(404);
+  });
+
+  it("B cannot see or delete A's media", async () => {
+    const list = await request(app).get("/api/media").set(auth(b.token));
+    expect(list.body).toEqual([]);
+    expect((await request(app).delete(`/api/media/${mediaA}`).set(auth(b.token))).status).toBe(404);
+  });
+
+  it("a businessId sent in the body is ignored", async () => {
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const res = await request(app)
+      .post("/api/sites")
+      .set(auth(b.token))
+      .send({ name: "Sneaky", subdomain: "bravo-sneaky", layoutKey: "fitness-studio", businessId: own.body.site.businessId });
+    expect(res.status).toBe(201);
+    const row = await prisma.site.findUniqueOrThrow({ where: { id: res.body.id } });
+    expect(row.businessId).not.toBe(own.body.site.businessId);
+  });
+});
+
+describe("drafts and publishing", () => {
+  it("creates the site from the layout with the business name filled in", async () => {
+    const res = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const home = res.body.draft.content.pages.find((p: { slug: string }) => p.slug === "/");
+    expect(home.sections[0].content.title).toBe("alpha Ltd");
+  });
+
+  it("rejects content that breaks the section schema", async () => {
+    const bad = { pages: [{ slug: "/", title: "Home", seo: { title: "", description: "" }, sections: [{ type: "script", id: "x", content: {} }] }] };
+    const res = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content: bad });
+    expect(res.status).toBe(400);
+  });
+
+  it("keeps a draft private until publish, then serves only the published version", async () => {
+    expect((await request(app).get("/api/public/sites/alpha-pumps")).status).toBe(404);
+
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const content = structuredClone(own.body.draft.content);
+    content.pages[0].sections[0].content.title = "Version one";
+    await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content }).expect(200);
+    await request(app).post(`/api/sites/${siteA}/publish`).set(auth(a.token)).expect(200);
+
+    content.pages[0].sections[0].content.title = "Unpublished edit";
+    await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content }).expect(200);
+
+    const pub = await request(app).get("/api/public/sites/alpha-pumps");
+    expect(pub.status).toBe(200);
+    expect(pub.body.content.pages[0].sections[0].content.title).toBe("Version one");
+
+    const versions = await request(app).get(`/api/sites/${siteA}/versions`).set(auth(a.token));
+    expect(versions.body.length).toBe(3);
+  });
+});
+
+describe("media", () => {
+  it("rejects a file that is not really an image", async () => {
+    const res = await request(app)
+      .post("/api/media")
+      .set(auth(a.token))
+      .attach("file", Buffer.from("MZ fake exe"), { filename: "photo.png", contentType: "image/png" });
+    expect(res.status).toBe(400);
+  });
+
+  it("serves an uploaded image by id", async () => {
+    const res = await request(app).get(`/api/media/${mediaA}/file`);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("image/png");
+  });
+});

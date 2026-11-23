@@ -1,0 +1,96 @@
+import { buildInitialContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
+import { badRequest, notFound } from "../../lib/errors";
+import { prisma } from "../../lib/prisma";
+import type { AuthContext } from "../../types/auth";
+import type { CreateSiteInput, SaveDraftInput } from "./sites.validation";
+
+const siteSummary = {
+  id: true,
+  name: true,
+  subdomain: true,
+  layoutKey: true,
+  draftVersionId: true,
+  publishedVersionId: true,
+  updatedAt: true,
+} as const;
+
+export function listSites(businessId: string) {
+  return prisma.site.findMany({ where: { businessId }, select: siteSummary, orderBy: { createdAt: "desc" } });
+}
+
+/** Always filters by businessId: another business's site id simply "does not exist". */
+async function findOwnSite(businessId: string, siteId: string) {
+  const site = await prisma.site.findFirst({ where: { id: siteId, businessId } });
+  if (!site) throw notFound("Site");
+  return site;
+}
+
+export async function createSite(auth: AuthContext, input: CreateSiteInput) {
+  const layout = await prisma.layout.findUnique({ where: { key: input.layoutKey } });
+  if (!layout) throw badRequest("Unknown layout", "UNKNOWN_LAYOUT");
+  const definition = layout.definition as unknown as LayoutDefinition;
+
+  const business = await prisma.business.findUniqueOrThrow({ where: { id: auth.businessId }, select: { name: true } });
+  const content = siteContentSchema.parse(buildInitialContent(definition, business.name));
+
+  return prisma.$transaction(async (tx) => {
+    const site = await tx.site.create({
+      data: {
+        businessId: auth.businessId,
+        name: input.name,
+        subdomain: input.subdomain,
+        layoutKey: layout.key,
+        theme: definition.theme,
+      },
+    });
+    const version = await tx.siteVersion.create({
+      data: { siteId: site.id, businessId: auth.businessId, content, createdById: auth.userId },
+    });
+    return tx.site.update({ where: { id: site.id }, data: { draftVersionId: version.id }, select: siteSummary });
+  });
+}
+
+export async function getSite(businessId: string, siteId: string) {
+  const site = await findOwnSite(businessId, siteId);
+  const draft = site.draftVersionId
+    ? await prisma.siteVersion.findFirst({ where: { id: site.draftVersionId, businessId }, select: { id: true, content: true, createdAt: true } })
+    : null;
+  return { site, draft };
+}
+
+/** Each save is a new immutable version; the draft pointer moves to it. */
+export async function saveDraft(auth: AuthContext, siteId: string, input: SaveDraftInput) {
+  await findOwnSite(auth.businessId, siteId);
+  return prisma.$transaction(async (tx) => {
+    const version = await tx.siteVersion.create({
+      data: { siteId, businessId: auth.businessId, content: input.content, createdById: auth.userId },
+      select: { id: true, createdAt: true },
+    });
+    await tx.site.update({
+      where: { id: siteId },
+      data: { draftVersionId: version.id, ...(input.theme ? { theme: input.theme } : {}) },
+    });
+    return version;
+  });
+}
+
+export async function listVersions(businessId: string, siteId: string) {
+  await findOwnSite(businessId, siteId);
+  return prisma.siteVersion.findMany({
+    where: { siteId, businessId },
+    select: { id: true, status: true, createdAt: true, createdById: true },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+}
+
+/** Publishing only moves a pointer. Nothing is copied, so a draft can never leak. */
+export async function publish(auth: AuthContext, siteId: string) {
+  const site = await findOwnSite(auth.businessId, siteId);
+  if (!site.draftVersionId) throw badRequest("Nothing to publish");
+  const versionId = site.draftVersionId;
+  return prisma.$transaction(async (tx) => {
+    await tx.siteVersion.update({ where: { id: versionId }, data: { status: "PUBLISHED" } });
+    return tx.site.update({ where: { id: siteId }, data: { publishedVersionId: versionId }, select: siteSummary });
+  });
+}

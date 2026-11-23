@@ -1,0 +1,92 @@
+# SiteRyze AI
+
+AI website builder and lightweight CMS. Stage 1 (Foundation): sign-in, one workspace per
+business, site/page/section storage with versions, media upload, two sample layouts and a
+private draft preview.
+
+## Stack
+
+| Part | Tech | Folder |
+| --- | --- | --- |
+| Dashboard, preview, public sites | Next.js, Tailwind, Zustand, TanStack Query | `apps/web` |
+| API | Node.js, Express, TypeScript, Zod, Prisma | `apps/api` |
+| Database | PostgreSQL | `apps/api/prisma` |
+| Section schemas + layouts | Zod (shared by API and web) | `packages/shared` |
+| AI service (Stage 2) | Python, FastAPI | `services/ai` |
+
+## First-time setup
+
+Needs Node.js 20+. No Postgres or Docker install required.
+
+```powershell
+npm install
+copy apps\api\.env.example apps\api\.env
+copy apps\api\.env.test.example apps\api\.env.test
+copy apps\web\.env.example apps\web\.env.local
+```
+
+Put a random value in `JWT_ACCESS_SECRET` in `apps/api/.env`:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+## Every day
+
+Three terminals, from the repo root:
+
+```powershell
+npm run db:local      # 1. Postgres on localhost:5433 (keep open)
+npm run dev:api       # 2. API on http://localhost:4000
+npm run dev:web       # 3. App on http://localhost:3000
+```
+
+The first time only, after `db:local` is running:
+
+```powershell
+npm run db:migrate    # create tables
+npm run db:seed       # load the layouts
+```
+
+Then open http://localhost:3000, create an account, create a site, and click Preview.
+
+## Tests
+
+```powershell
+npm test
+```
+
+Runs against the separate `siteryze_test` database (reset on every run). Covers login and
+token refresh, that two businesses cannot see each other's sites or media, that a
+`businessId` sent in a request body is ignored, that drafts stay private until published,
+and that fake image files are rejected.
+
+## How it fits together
+
+- **Tenant rule.** Every business-owned table has `businessId`. Services take it from the
+  verified access token (`authOf(req)`), never from the request body. Another business's id
+  returns 404, as if it did not exist.
+- **Login.** Short-lived access token in memory, refresh token in an httpOnly cookie,
+  rotated on each refresh. Reusing an old refresh token logs that user out everywhere. The
+  web app's axios interceptor refreshes once on a 401 and replays the request.
+- **Content.** A site's pages are JSON validated by `siteContentSchema`
+  (`packages/shared/src/sections.ts`). Every save creates a new `SiteVersion`;
+  `draftVersionId` points at the latest. Publishing only sets `publishedVersionId`, and the
+  public endpoint reads only that, so a draft can never go live by accident.
+- **Placeholders.** Layout starter content is marked `placeholder: true`. The preview shows
+  it with an "Add your …" badge; the public site hides it. Facts are never pre-filled.
+- **Media.** JPG, PNG or WebP only, checked by file signature, 5 MB limit. Stored on local
+  disk behind `StorageDriver` (`apps/api/src/storage`) so S3 can be swapped in later.
+
+## API module pattern
+
+Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`
+(business logic + Prisma), `*.controller.ts` (HTTP in/out) and `*.routes.ts`. The model
+lives in `prisma/schema.prisma`.
+
+## Not done yet
+
+- Stage 2: AI draft (needs the approved AI provider and cost limits).
+- Stage 3: visual editor and chat edits.
+- Stage 4: public renderer on subdomains, enquiry form submission.
+- Open decisions: hosting, storage (S3), Redis, rate limiting.
