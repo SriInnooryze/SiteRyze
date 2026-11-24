@@ -11,7 +11,16 @@ import { ListEditor, TextArea, TextInput } from "./fields";
  * so what the owner types here always passes validation on save.
  * Any edit clears `placeholder`: the owner has now supplied this content.
  */
-export function SectionForm({ section, onChange }: { section: Section; onChange: (next: Section) => void }) {
+export function SectionForm({
+  section,
+  onChange,
+  pages = [],
+}: {
+  section: Section;
+  onChange: (next: Section) => void;
+  /** The site's pages, for "button goes to" choices. */
+  pages?: { slug: string; title: string }[];
+}) {
   // Generic over the section type so each case keeps its own content shape.
   function update<S extends Section>(s: S, content: Partial<S["content"]>) {
     const merged = { ...s.content, ...content };
@@ -137,8 +146,182 @@ export function SectionForm({ section, onChange }: { section: Section; onChange:
           </>
         );
       }
+      case "testimonials": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <FactsNote what="quotes" />
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <ListEditor
+              label="Quotes"
+              items={c.items}
+              max={9}
+              addLabel="Add a quote"
+              makeItem={() => ({ quote: "", name: "", role: "" })}
+              onChange={(items) => update(s, { items })}
+              renderItem={(item, set) => (
+                <>
+                  <TextArea label="What they said" value={item.quote} max={400} rows={3} onChange={(quote) => set({ ...item, quote })} />
+                  <TextInput label="Name" value={item.name} max={80} onChange={(name) => set({ ...item, name })} />
+                  <TextInput label="Role or company (optional)" value={item.role} max={80} onChange={(role) => set({ ...item, role })} />
+                </>
+              )}
+            />
+          </>
+        );
+      }
+      case "faq": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <TextArea label="Intro (optional)" value={c.intro} max={300} onChange={(intro) => update(s, { intro })} />
+            <ListEditor
+              label="Questions"
+              items={c.items}
+              max={15}
+              addLabel="Add a question"
+              makeItem={() => ({ question: "", answer: "" })}
+              onChange={(items) => update(s, { items })}
+              renderItem={(item, set) => (
+                <>
+                  <TextInput label="Question" value={item.question} max={160} onChange={(question) => set({ ...item, question })} />
+                  <TextArea label="Answer" value={item.answer} max={800} rows={3} onChange={(answer) => set({ ...item, answer })} />
+                </>
+              )}
+            />
+          </>
+        );
+      }
+      case "pricing": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <FactsNote what="prices" />
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <TextArea label="Intro (optional)" value={c.intro} max={300} onChange={(intro) => update(s, { intro })} />
+            <ListEditor
+              label="Plans"
+              items={c.plans}
+              max={4}
+              addLabel="Add a plan"
+              makeItem={() => ({ name: "", price: "", period: "", features: [], highlighted: false, buttonText: "Choose plan" })}
+              onChange={(plans) => update(s, { plans })}
+              renderItem={(plan, set) => (
+                <>
+                  <TextInput label="Plan name" value={plan.name} max={60} onChange={(name) => set({ ...plan, name })} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <TextInput label="Price" value={plan.price} max={30} onChange={(price) => set({ ...plan, price })} />
+                    <TextInput label="Per (optional)" value={plan.period} max={30} onChange={(period) => set({ ...plan, period })} />
+                  </div>
+                  <TextArea
+                    label="Included (one per line)"
+                    value={plan.features.join("\n")}
+                    max={8 * 101}
+                    rows={4}
+                    onChange={(v) => set({ ...plan, features: v.split("\n").slice(0, 8).map((f) => f.slice(0, 100)) })}
+                  />
+                  <TextInput label="Button text" value={plan.buttonText} max={30} onChange={(buttonText) => set({ ...plan, buttonText })} />
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={plan.highlighted} onChange={(e) => set({ ...plan, highlighted: e.target.checked })} />
+                    Highlight as most popular
+                  </label>
+                </>
+              )}
+            />
+          </>
+        );
+      }
+      case "stats": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <FactsNote what="numbers" />
+            <TextInput label="Heading (optional)" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <ListEditor
+              label="Numbers"
+              items={c.items}
+              max={4}
+              addLabel="Add a number"
+              makeItem={() => ({ value: "", label: "" })}
+              onChange={(items) => update(s, { items })}
+              renderItem={(item, set) => (
+                <div className="grid grid-cols-[1fr_2fr] gap-2">
+                  <TextInput label="Number" value={item.value} max={20} onChange={(value) => set({ ...item, value })} />
+                  <TextInput label="What it means" value={item.label} max={60} onChange={(label) => set({ ...item, label })} />
+                </div>
+              )}
+            />
+            <p className="text-xs text-slate-500">Examples: “25+” years in business, “500” projects delivered, “4.9★” average rating.</p>
+          </>
+        );
+      }
+      case "cta": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <TextArea label="Text (optional)" value={c.text} max={300} onChange={(text) => update(s, { text })} />
+            <TextInput label="Button text" value={c.buttonText} max={40} onChange={(buttonText) => update(s, { buttonText })} />
+            <label className="block space-y-1.5">
+              <span className="label">Button goes to</span>
+              <select className="input" value={c.buttonPage} onChange={(e) => update(s, { buttonPage: e.target.value })}>
+                {!pages.some((p) => p.slug === c.buttonPage) && <option value={c.buttonPage}>{c.buttonPage} (page not found)</option>}
+                {pages.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.title} ({p.slug})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        );
+      }
+      case "location": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <TextArea label="Address" value={c.address} max={300} rows={3} onChange={(address) => update(s, { address })} />
+            <div className="grid grid-cols-2 gap-2">
+              <TextInput label="Phone" value={c.phone} max={30} onChange={(phone) => update(s, { phone })} />
+              <TextInput label="Email" value={c.email} max={200} onChange={(email) => update(s, { email })} />
+            </div>
+            <ListEditor
+              label="Opening hours"
+              items={c.hours}
+              max={7}
+              addLabel="Add hours"
+              makeItem={() => ({ days: "", time: "" })}
+              onChange={(hours) => update(s, { hours })}
+              renderItem={(h, set) => (
+                <div className="grid grid-cols-2 gap-2">
+                  <TextInput label="Days" value={h.days} max={40} onChange={(days) => set({ ...h, days })} />
+                  <TextInput label="Time" value={h.time} max={40} onChange={(time) => set({ ...h, time })} />
+                </div>
+              )}
+            />
+            {c.address && <p className="text-xs text-slate-500">Visitors get an “Open in Google Maps” link for this address.</p>}
+          </>
+        );
+      }
     }
   }
+}
+
+/** Reminder of the content rule: never publish made-up facts. */
+function FactsNote({ what }: { what: string }) {
+  return (
+    <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+      Only add real {what}. Made-up {what} can mislead customers and break advertising rules.
+    </p>
+  );
 }
 
 /** Page title and search-engine settings, shown when no section is selected. */

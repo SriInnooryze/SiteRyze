@@ -5,8 +5,10 @@
 import { existsSync } from "node:fs";
 import net from "node:net";
 import EmbeddedPostgres from "embedded-postgres";
+import { createUtf8Database, databaseEncodings, dropDatabase } from "./db-tools";
 
 const PORT = 5433;
+const DATABASES = ["siteryze", "siteryze_test"];
 
 /** True if something already accepts connections on the port. */
 function portInUse(port: number): Promise<boolean> {
@@ -20,9 +22,33 @@ function portInUse(port: number): Promise<boolean> {
   });
 }
 
+/** Creates missing databases as UTF-8 and warns about older non-UTF-8 ones. */
+async function ensureDatabases() {
+  const encodings = await databaseEncodings();
+  for (const db of DATABASES) {
+    if (!encodings[db]) {
+      await createUtf8Database(db);
+    } else if (encodings[db] !== "UTF8") {
+      if (db === "siteryze_test") {
+        // Wiped on every test run anyway, so just recreate it.
+        await dropDatabase(db);
+        await createUtf8Database(db);
+        console.log(`Recreated ${db} as UTF-8.`);
+      } else {
+        console.warn(
+          `\n⚠  Database "${db}" uses ${encodings[db]}, which cannot store symbols like ₹ or non-English text.\n` +
+            `   Stop the API, then run:  npm run db:convert-utf8\n` +
+            `   It copies your data into a UTF-8 database and keeps the old one as a backup.\n`,
+        );
+      }
+    }
+  }
+}
+
 // Ends by returning, not process.exit(): embedded-postgres warns on process.exit.
 async function main() {
   if (await portInUse(PORT)) {
+    await ensureDatabases();
     console.log(`Postgres is already running on localhost:${PORT}. Nothing to do: you can start the API.`);
     return;
   }
@@ -33,6 +59,8 @@ async function main() {
     password: "siteryze",
     port: PORT,
     persistent: true,
+    // UTF-8 for new installs; Windows would otherwise default to WIN1252.
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
   });
 
   try {
@@ -51,14 +79,8 @@ async function main() {
     return;
   }
 
-  for (const db of ["siteryze", "siteryze_test"]) {
-    try {
-      await pg.createDatabase(db);
-    } catch {
-      // already exists
-    }
-  }
-  console.log(`Postgres running on localhost:${PORT} (databases: siteryze, siteryze_test). Ctrl+C to stop.`);
+  await ensureDatabases();
+  console.log(`Postgres running on localhost:${PORT} (databases: ${DATABASES.join(", ")}). Ctrl+C to stop.`);
 
   const stop = async () => {
     await pg.stop();

@@ -80,15 +80,108 @@ export const enquiryFormSection = z.object({
   }),
 });
 
+const heading = text(80).min(1, "Can't be empty");
+
+/** Customer quotes. Facts: the starter is empty and hidden until the owner adds real ones. */
+export const testimonialsSection = z.object({
+  type: z.literal("testimonials"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    items: z.array(z.object({ quote: text(400).min(1, "Can't be empty"), name: text(80).min(1, "Can't be empty"), role: text(80) })).max(9),
+    placeholder,
+  }),
+});
+
+export const faqSection = z.object({
+  type: z.literal("faq"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    intro: text(300),
+    items: z.array(z.object({ question: text(160).min(1, "Can't be empty"), answer: text(800) })).max(15),
+    placeholder,
+  }),
+});
+
+/** Plans or packages. Prices are facts, so the starter has none. */
+export const pricingSection = z.object({
+  type: z.literal("pricing"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    intro: text(300),
+    plans: z
+      .array(
+        z.object({
+          name: text(60).min(1, "Can't be empty"),
+          price: text(30),
+          period: text(30),
+          features: z.array(text(100)).max(8),
+          highlighted: z.boolean(),
+          buttonText: text(30),
+        }),
+      )
+      .max(4),
+    placeholder,
+  }),
+});
+
+/** Key numbers, e.g. "25+ / years in business". */
+export const statsSection = z.object({
+  type: z.literal("stats"),
+  id: sectionId,
+  content: z.object({
+    heading: text(80),
+    items: z.array(z.object({ value: text(20).min(1, "Can't be empty"), label: text(60).min(1, "Can't be empty") })).max(4),
+    placeholder,
+  }),
+});
+
+const pageLink = z.string().max(60).regex(/^\/[a-z0-9-]*$/, "Pick one of your pages");
+
+/** A bold strip that sends visitors to another page (usually Contact). */
+export const ctaSection = z.object({
+  type: z.literal("cta"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    text: text(300),
+    buttonText: text(40).min(1, "Can't be empty"),
+    buttonPage: pageLink,
+    placeholder,
+  }),
+});
+
+/** Address, phone, email and opening hours. */
+export const locationSection = z.object({
+  type: z.literal("location"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    address: text(300),
+    phone: text(30),
+    email: z.string().trim().max(200).refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Enter a valid email or leave it empty"),
+    hours: z.array(z.object({ days: text(40).min(1, "Can't be empty"), time: text(40) })).max(7),
+    placeholder,
+  }),
+});
+
 export const sectionSchema = z.discriminatedUnion("type", [
   heroSection,
   servicesSection,
   aboutSection,
   gallerySection,
   enquiryFormSection,
+  testimonialsSection,
+  faqSection,
+  pricingSection,
+  statsSection,
+  ctaSection,
+  locationSection,
 ]);
 
-export const SECTION_TYPES = ["hero", "services", "about", "gallery", "enquiryForm"] as const;
+export const SECTION_TYPES = ["hero", "services", "about", "gallery", "stats", "testimonials", "pricing", "faq", "cta", "location", "enquiryForm"] as const;
 
 /** Page addresses the platform uses itself (API calls, live-site route, Next.js assets). */
 export const RESERVED_SLUGS = ["/api", "/s", "/_next"];

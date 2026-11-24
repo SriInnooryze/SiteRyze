@@ -12,7 +12,8 @@
     "dev:api": "npm run dev -w @siteryze/api",
     "dev:web": "npm run dev -w @siteryze/web",
     "test": "npm test -w @siteryze/api",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:convert-utf8": "npm run db:convert-utf8 -w @siteryze/api"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,

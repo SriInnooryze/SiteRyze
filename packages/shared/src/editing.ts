@@ -7,6 +7,12 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   about: "About / text",
   gallery: "Photo gallery",
   enquiryForm: "Enquiry form",
+  testimonials: "Testimonials",
+  faq: "FAQ",
+  pricing: "Pricing / packages",
+  stats: "Key numbers",
+  cta: "Call to action",
+  location: "Location & hours",
 };
 
 const shortId = () => Math.random().toString(36).slice(2, 8);
@@ -36,6 +42,19 @@ export function newSection(type: SectionType, taken: Iterable<string>): Section 
       return { type, id, content: { heading: "Gallery", images: [], placeholder: true } };
     case "enquiryForm":
       return { type, id, content: { heading: "Get in touch", text: "", fields: ["name", "email", "message"], buttonText: "Send enquiry" } };
+    // Quotes, prices and numbers are facts: start empty, never with made-up examples.
+    case "testimonials":
+      return { type, id, content: { heading: "What our customers say", items: [], placeholder: true } };
+    case "faq":
+      return { type, id, content: { heading: "Frequently asked questions", intro: "", items: [], placeholder: true } };
+    case "pricing":
+      return { type, id, content: { heading: "Plans and pricing", intro: "", plans: [], placeholder: true } };
+    case "stats":
+      return { type, id, content: { heading: "", items: [], placeholder: true } };
+    case "cta":
+      return { type, id, content: { heading: "Ready to get started?", text: "", buttonText: "Contact us", buttonPage: "/contact", placeholder: true } };
+    case "location":
+      return { type, id, content: { heading: "Visit us", address: "", phone: "", email: "", hours: [], placeholder: true } };
   }
 }
 

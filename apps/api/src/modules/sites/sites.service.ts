@@ -65,8 +65,28 @@ export async function getSite(businessId: string, siteId: string) {
 }
 
 /** Each save is a new immutable version; the draft pointer moves to it. */
+/** Autosaves within this window keep updating one draft version instead of adding new ones. */
+const AUTOSAVE_GROUP_MS = 10 * 60 * 1000;
+
 export async function saveDraft(auth: AuthContext, siteId: string, input: SaveDraftInput) {
-  await findOwnSite(auth.businessId, siteId);
+  const site = await findOwnSite(auth.businessId, siteId);
+
+  // Autosave: reuse the current draft when it is not live, is this user's, and is recent.
+  // Published versions are never changed, so the live site and "Restore" stay trustworthy.
+  if (input.autosave && site.draftVersionId && site.draftVersionId !== site.publishedVersionId) {
+    const current = await prisma.siteVersion.findFirst({
+      where: { id: site.draftVersionId, businessId: auth.businessId, status: "DRAFT", createdById: auth.userId },
+      select: { id: true, createdAt: true },
+    });
+    if (current && Date.now() - current.createdAt.getTime() < AUTOSAVE_GROUP_MS) {
+      return prisma.$transaction(async (tx) => {
+        await tx.siteVersion.update({ where: { id: current.id }, data: { content: input.content } });
+        if (input.theme) await tx.site.update({ where: { id: siteId }, data: { theme: input.theme } });
+        return { ...current, grouped: true };
+      });
+    }
+  }
+
   return prisma.$transaction(async (tx) => {
     const version = await tx.siteVersion.create({
       data: { siteId, businessId: auth.businessId, content: input.content, createdById: auth.userId },

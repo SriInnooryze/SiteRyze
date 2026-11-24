@@ -323,3 +323,59 @@ describe("pages", () => {
     expect((await draftWith(extra)).status).toBe(400);
   });
 });
+
+describe("autosave", () => {
+  async function current() {
+    const res = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    return { content: res.body.draft.content, siteRow: res.body.site };
+  }
+  const versionCount = async () => (await request(app).get(`/api/sites/${siteA}/versions`).set(auth(a.token))).body.length;
+
+  it("groups autosaves into the current unpublished draft", async () => {
+    const { content } = await current();
+    await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content }).expect(200); // fresh draft
+    const before = await versionCount();
+    content.pages[0].sections[0].content.title = "Autosave one";
+    await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content, autosave: true }).expect(200);
+    content.pages[0].sections[0].content.title = "Autosave two";
+    await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content, autosave: true }).expect(200);
+    expect(await versionCount()).toBe(before);
+    expect((await current()).content.pages[0].sections[0].content.title).toBe("Autosave two");
+  });
+
+  it("never edits the live version: autosave after publish starts a new draft", async () => {
+    await request(app).post(`/api/sites/${siteA}/publish`).set(auth(a.token)).expect(200);
+    const live = (await request(app).get("/api/public/sites/alpha-pumps")).body.content.pages[0].sections[0].content.title;
+    const before = await versionCount();
+    const { content } = await current();
+    content.pages[0].sections[0].content.title = "After publish";
+    await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content, autosave: true }).expect(200);
+    expect(await versionCount()).toBe(before + 1);
+    expect((await request(app).get("/api/public/sites/alpha-pumps")).body.content.pages[0].sections[0].content.title).toBe(live);
+  });
+});
+
+describe("new section types", () => {
+  it("accepts filled-in testimonials, faq, pricing, stats, cta and location sections", async () => {
+    const { body } = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const content = body.draft.content;
+    content.pages[0].sections.push(
+      { type: "testimonials", id: "t1", content: { heading: "Reviews", items: [{ quote: "Great", name: "Ravi", role: "" }] } },
+      { type: "faq", id: "f1", content: { heading: "FAQ", intro: "", items: [{ question: "Open Sunday?", answer: "Yes" }] } },
+      { type: "pricing", id: "p1", content: { heading: "Plans", intro: "", plans: [{ name: "Basic", price: "₹999", period: "/month", features: ["Gym"], highlighted: true, buttonText: "Join" }] } },
+      { type: "stats", id: "s1", content: { heading: "", items: [{ value: "25+", label: "Years" }] } },
+      { type: "cta", id: "c1", content: { heading: "Ready?", text: "", buttonText: "Contact", buttonPage: "/contact" } },
+      { type: "location", id: "l1", content: { heading: "Visit", address: "1 Main St", phone: "+91 98", email: "", hours: [{ days: "Mon–Fri", time: "9–6" }] } },
+    );
+    const res = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content });
+    expect(res.body.error?.issues ?? []).toEqual([]);
+    expect(res.status).toBe(200);
+  });
+
+  it("rejects a bad email in a location section", async () => {
+    const { body } = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const content = body.draft.content;
+    content.pages[0].sections.push({ type: "location", id: "l2", content: { heading: "Visit", address: "", phone: "", email: "not-an-email", hours: [] } });
+    expect((await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content })).status).toBe(400);
+  });
+});

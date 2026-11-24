@@ -18,7 +18,7 @@ import {
   type Theme,
 } from "@siteryze/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowDown, ExternalLink, ArrowLeft, ArrowUp, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Rocket, Save, Smartphone, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, CloudCheck, ExternalLink, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Redo2, Rocket, Save, Smartphone, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +27,7 @@ import { ThemePanel } from "@/components/editor/ThemePanel";
 import { VersionsPanel } from "@/components/editor/VersionsPanel";
 import { IconButton } from "@/components/editor/fields";
 import { ScaledFrame } from "@/components/editor/ScaledFrame";
+import { focusedFieldKey, useEditHistory } from "@/components/editor/useEditHistory";
 import { FullPageSpinner, RequireAuth } from "@/components/RequireAuth";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
 import { confirmDialog, toast } from "@/components/ui/feedback";
@@ -114,14 +115,58 @@ function Editor() {
     }
   }, [content, theme, id, qc]);
 
-  // Ctrl/Cmd + S saves.
+  /* ---------- Undo / redo ---------- */
+  const history = useEditHistory();
+  const undoRef = useRef<() => void>(() => {});
+  const redoRef = useRef<() => void>(() => {});
+
+  /* ---------- Autosave ---------- */
+  // A few seconds after the last edit, save quietly. The API folds these into the
+  // current draft version, so history only gains a version per editing session.
+  const [autosave, setAutosave] = useState<{ state: "idle" | "saving" | "saved" | "invalid" | "error"; at?: Date }>({ state: "idle" });
+  const latest = useRef({ content, theme });
+  latest.current = { content, theme };
+
+  useEffect(() => {
+    if (!dirty || busy || !content || !theme) return;
+    const timer = setTimeout(async () => {
+      const snapshot = { content, theme };
+      const toSave = cleaned(content);
+      if (!siteContentSchema.safeParse(toSave).success || !themeSchema.safeParse(theme).success) {
+        setAutosave({ state: "invalid" });
+        return;
+      }
+      setAutosave({ state: "saving" });
+      try {
+        await api.put(`/sites/${id}/draft`, { content: toSave, theme, autosave: true });
+        // Only mark clean if nothing changed while the request was in flight.
+        if (latest.current.content === snapshot.content && latest.current.theme === snapshot.theme) setDirty(false);
+        setAutosave({ state: "saved", at: new Date() });
+        void qc.invalidateQueries({ queryKey: ["site", id] });
+        void qc.invalidateQueries({ queryKey: ["versions", id] });
+      } catch {
+        setAutosave({ state: "error" });
+      }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [content, theme, dirty, busy, id, qc]);
+
+  // Keyboard: Ctrl/Cmd+S save, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo.
   const saveRef = useRef(save);
   saveRef.current = save;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "s") {
         e.preventDefault();
         void saveRef.current();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        redoRef.current();
+      } else if (key === "z") {
+        e.preventDefault();
+        undoRef.current();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -138,12 +183,39 @@ function Editor() {
   const selected = page.sections.find((s) => s.id === selectedId) ?? null;
   const isLive = Boolean(site.publishedVersionId) && site.publishedVersionId === site.draftVersionId && !dirty;
 
-  function change(next: SiteContent) {
+  /**
+   * Every edit goes through here so it can be undone.
+   * "typing" edits in quick succession merge into one undo step; actions never merge.
+   */
+  function change(next: SiteContent, kind: "typing" | "action" = "action") {
+    history.record({ content: content!, theme: theme! }, kind === "typing" ? `typing:${focusedFieldKey()}` : `action:${Date.now()}:${Math.random()}`);
     setContent(next);
     setDirty(true);
   }
-  const updatePage = (next: Page) => change({ ...content!, pages: content!.pages.map((p, i) => (i === pageIndex ? next : p)) });
-  const updateSections = (sections: Section[]) => updatePage({ ...page, sections });
+  function changeTheme(next: Theme) {
+    history.record({ content: content!, theme: theme! }, "theme");
+    setTheme(next);
+    setDirty(true);
+  }
+  function applySnapshot(s: { content: SiteContent; theme: Theme }) {
+    setContent(s.content);
+    setTheme(s.theme);
+    setDirty(true);
+    if (!s.content.pages.some((p) => p.slug === slug)) setSlug("/");
+  }
+  function undo() {
+    const prev = history.undo({ content: content!, theme: theme! });
+    if (prev) applySnapshot(prev);
+  }
+  function redo() {
+    const next = history.redo({ content: content!, theme: theme! });
+    if (next) applySnapshot(next);
+  }
+  undoRef.current = undo;
+  redoRef.current = redo;
+
+  const updatePage = (next: Page, kind: "typing" | "action" = "action") => change({ ...content!, pages: content!.pages.map((p, i) => (i === pageIndex ? next : p)) }, kind);
+  const updateSections = (sections: Section[], kind: "typing" | "action" = "action") => updatePage({ ...page, sections }, kind);
 
   function addSection(type: SectionType) {
     const section = newSection(type, allSectionIds);
@@ -178,13 +250,12 @@ function Editor() {
     }
   }
 
-  async function restore(restored: SiteContent) {
-    if (dirty && !(await confirmDialog({ title: "Discard unsaved changes?", message: "Loading this version replaces what you have not saved yet.", confirmLabel: "Load version", danger: true }))) return;
-    setContent(restored);
-    setDirty(true);
+  function restore(restored: SiteContent) {
+    // Undoable, so no "discard changes?" question needed.
+    change(restored);
     setSelectedId(null);
     if (!restored.pages.some((p) => p.slug === slug)) setSlug("/");
-    toast.info("Version loaded. Save to keep it.");
+    toast.info("Version loaded. Press Ctrl+Z to undo.");
   }
 
   function goToPage(s: string) {
@@ -212,7 +283,7 @@ function Editor() {
 
   /** Page settings changes; keeps the editor on the page if its address changes. */
   function updateCurrentPage(next: Page) {
-    updatePage(next);
+    updatePage(next, "typing");
     if (next.slug !== page.slug) setSlug(next.slug);
   }
 
@@ -233,7 +304,11 @@ function Editor() {
   }
 
   const status = dirty
-    ? { label: "Unsaved changes", cls: "badge-warn" }
+    ? autosave.state === "invalid"
+      ? { label: "Fix errors to autosave", cls: "badge-warn" }
+      : autosave.state === "error"
+        ? { label: "Autosave failed: press Save", cls: "badge-warn" }
+        : { label: autosave.state === "saving" ? "Saving…" : "Unsaved changes", cls: "badge-warn" }
     : isLive
       ? { label: "Live", cls: "badge-live" }
       : site.publishedVersionId
@@ -252,6 +327,19 @@ function Editor() {
           <p className="truncate text-xs text-slate-500">{site.subdomain}.siteryze.com</p>
         </div>
         <span className={`${status.cls} hidden sm:inline-flex`}>{status.label}</span>
+        {!dirty && autosave.state === "saved" && autosave.at && (
+          <span className="hidden items-center gap-1 text-xs text-slate-400 lg:flex" title="Your changes are saved automatically">
+            <CloudCheck className="h-3.5 w-3.5" /> Saved {autosave.at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+          </span>
+        )}
+        <div className="flex items-center">
+          <button className="btn-ghost px-2" disabled={!history.canUndo} onClick={undo} title="Undo (Ctrl+Z)" aria-label="Undo">
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button className="btn-ghost px-2" disabled={!history.canRedo} onClick={redo} title="Redo (Ctrl+Y)" aria-label="Redo">
+            <Redo2 className="h-4 w-4" />
+          </button>
+        </div>
 
         <div className="mx-auto hidden rounded-xl bg-slate-100 p-1 md:flex">
           {(
@@ -280,7 +368,7 @@ function Editor() {
               <ExternalLink className="h-4 w-4" />
             </a>
           )}
-          <button className="btn-outline py-2" disabled={!dirty || busy !== ""} onClick={save} title="Save draft (Ctrl+S)">
+          <button className="btn-outline py-2" disabled={busy !== ""} onClick={save} title="Save a version you can come back to (Ctrl+S). Changes also save automatically.">
             {busy === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span className="hidden sm:inline">Save</span>
           </button>
@@ -483,10 +571,7 @@ function Editor() {
             {tab === "style" && (
               <ThemePanel
                 theme={theme}
-                onChange={(t) => {
-                  setTheme(t);
-                  setDirty(true);
-                }}
+                onChange={changeTheme}
               />
             )}
 
@@ -545,7 +630,7 @@ function Editor() {
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                <SectionForm key={selected.id} section={selected} onChange={(next) => updateSections(page.sections.map((s) => (s.id === next.id ? next : s)))} />
+                <SectionForm key={selected.id} section={selected} pages={content.pages.map((p) => ({ slug: p.slug, title: p.title }))} onChange={(next) => updateSections(page.sections.map((s) => (s.id === next.id ? next : s)), "typing")} />
               </div>
             </>
           ) : (

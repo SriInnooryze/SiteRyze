@@ -102,10 +102,10 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
             onClick={() => onSelectSection(s.id)}
             className={`relative cursor-pointer transition ${s.id === selectedSectionId ? "z-[1] outline outline-[3px] -outline-offset-[3px] outline-[#7c3aed]" : "hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-[#c4b5fd]"}`}
           >
-            <SectionView section={s} mode={mode} subdomain={subdomain} />
+            <SectionView section={s} mode={mode} subdomain={subdomain} Nav={Nav} />
           </div>
         ) : (
-          <SectionView key={s.id} section={s} mode={mode} subdomain={subdomain} />
+          <SectionView key={s.id} section={s} mode={mode} subdomain={subdomain} Nav={Nav} />
         ),
       )}
 
@@ -131,11 +131,28 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
   );
 }
 
-function SectionView({ section, mode, subdomain }: { section: Section; mode: RenderMode; subdomain?: string }) {
-  const isPlaceholder = Boolean(section.content.placeholder);
-  if (isPlaceholder && mode === "public") return null; // unfinished content never goes live
+type NavComponent = (props: { slug: string; className: string; style?: CSSProperties; children: ReactNode }) => ReactNode;
 
-  const body = renderSection(section, subdomain);
+/** True for list-based sections that have nothing in them yet. */
+function isEmptyList(section: Section): boolean {
+  switch (section.type) {
+    case "testimonials":
+    case "faq":
+    case "stats":
+      return section.content.items.length === 0;
+    case "pricing":
+      return section.content.plans.length === 0;
+    default:
+      return false;
+  }
+}
+
+function SectionView({ section, mode, subdomain, Nav }: { section: Section; mode: RenderMode; subdomain?: string; Nav: NavComponent }) {
+  const isPlaceholder = Boolean(section.content.placeholder);
+  // Unfinished content never goes live, and neither does an empty quote/price/FAQ list.
+  if (mode === "public" && (isPlaceholder || isEmptyList(section))) return null;
+
+  const body = renderSection(section, subdomain, Nav);
   if (!isPlaceholder) return body;
   return (
     <div className="relative">
@@ -157,7 +174,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 const wrap = "mx-auto max-w-6xl px-5 @2xl:px-8";
 
-function renderSection(section: Section, subdomain?: string): ReactNode {
+function renderSection(section: Section, subdomain: string | undefined, Nav: NavComponent): ReactNode {
   switch (section.type) {
     case "hero": {
       const c = section.content;
@@ -281,6 +298,244 @@ function renderSection(section: Section, subdomain?: string): ReactNode {
                 <p className="relative mt-8 text-sm text-white/60">We usually reply within one working day.</p>
               </div>
               <EnquiryForm fields={c.fields} buttonText={c.buttonText} subdomain={subdomain} />
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "stats": {
+      const c = section.content;
+      const items = c.items.length ? c.items : [0, 1, 2].map(() => ({ value: "—", label: "Add a number" }));
+      return (
+        <section className="py-14 text-white" style={{ background: "var(--primary)" }}>
+          <div className={wrap}>
+            {c.heading && <h2 className="mb-8 text-center text-2xl font-extrabold tracking-tight @2xl:text-3xl">{c.heading}</h2>}
+            <div className="grid grid-cols-2 gap-6 @3xl:grid-cols-4">
+              {items.map((item, i) => (
+                <div key={i} className="text-center">
+                  <p className="text-4xl font-extrabold tracking-tight @2xl:text-5xl" style={{ color: "var(--accent)" }}>
+                    {item.value}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-white/75">{item.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "testimonials": {
+      const c = section.content;
+      return (
+        <section className="py-16 @2xl:py-24">
+          <div className={wrap}>
+            <Eyebrow>Testimonials</Eyebrow>
+            <h2 className="text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+            <div className="mt-10 grid gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3">
+              {c.items.length === 0
+                ? [0, 1, 2].map((i) => <div key={i} className="h-44 border-2 border-dashed border-slate-200" style={{ borderRadius: "var(--radius)" }} />)
+                : c.items.map((t, i) => (
+                    <figure key={i} className="relative flex flex-col bg-slate-50 p-6 ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
+                      <span className="absolute right-5 top-2 font-serif text-6xl leading-none opacity-20" style={{ color: "var(--accent)" }}>
+                        &ldquo;
+                      </span>
+                      <blockquote className="flex-1 text-lg leading-relaxed text-slate-700">&ldquo;{t.quote}&rdquo;</blockquote>
+                      <figcaption className="mt-5 flex items-center gap-3">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, var(--accent), var(--primary))" }}>
+                          {t.name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span>
+                          <span className="block font-bold">{t.name}</span>
+                          {t.role && <span className="block text-sm text-slate-500">{t.role}</span>}
+                        </span>
+                      </figcaption>
+                    </figure>
+                  ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "pricing": {
+      const c = section.content;
+      const cols = c.plans.length >= 3 ? "@3xl:grid-cols-3" : "@2xl:grid-cols-2";
+      return (
+        <section className="bg-slate-50 py-16 @2xl:py-24">
+          <div className={wrap}>
+            <div className="mx-auto max-w-2xl text-center">
+              <Eyebrow>Pricing</Eyebrow>
+              <h2 className="text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+              {c.intro && <p className="mt-3 text-lg text-slate-600">{c.intro}</p>}
+            </div>
+            <div className={`mt-12 grid gap-6 ${cols} ${c.plans.length === 4 ? "@5xl:grid-cols-4" : ""}`}>
+              {c.plans.length === 0
+                ? [0, 1, 2].map((i) => <div key={i} className="h-72 border-2 border-dashed border-slate-200 bg-white/60" style={{ borderRadius: "var(--radius)" }} />)
+                : c.plans.map((plan, i) => (
+                    <div
+                      key={i}
+                      className={`relative flex flex-col bg-white p-7 ${plan.highlighted ? "shadow-2xl" : "shadow-sm ring-1 ring-black/5"}`}
+                      style={{ borderRadius: "var(--radius)", ...(plan.highlighted ? { outline: "2px solid var(--accent)" } : {}) }}
+                    >
+                      {plan.highlighted && (
+                        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "var(--accent)" }}>
+                          Most popular
+                        </span>
+                      )}
+                      <h3 className="text-lg font-bold">{plan.name}</h3>
+                      {plan.price && (
+                        <p className="mt-3">
+                          <span className="text-4xl font-extrabold tracking-tight">{plan.price}</span>
+                          {plan.period && <span className="ml-1 text-slate-500">{plan.period}</span>}
+                        </p>
+                      )}
+                      <ul className="mt-6 flex-1 space-y-2">
+                        {plan.features
+                          .filter((f) => f.trim())
+                          .map((f, j) => (
+                            <li key={j} className="flex items-start gap-2 text-slate-700">
+                              <span className="font-bold" style={{ color: "var(--accent)" }}>
+                                ✓
+                              </span>
+                              {f}
+                            </li>
+                          ))}
+                      </ul>
+                      {plan.buttonText && (
+                        <span
+                          className="mt-7 inline-flex w-full items-center justify-center px-5 py-3 font-bold"
+                          style={
+                            plan.highlighted
+                              ? { background: "var(--accent)", color: "white", borderRadius: "var(--radius-sm)" }
+                              : { border: "2px solid var(--primary)", color: "var(--primary)", borderRadius: "var(--radius-sm)" }
+                          }
+                        >
+                          {plan.buttonText}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "faq": {
+      const c = section.content;
+      return (
+        <section className="py-16 @2xl:py-24">
+          <div className={`${wrap} grid gap-10 @3xl:grid-cols-[1fr_1.6fr]`}>
+            <div>
+              <Eyebrow>FAQ</Eyebrow>
+              <h2 className="text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+              {c.intro && <p className="mt-3 text-lg text-slate-600">{c.intro}</p>}
+            </div>
+            <div className="space-y-3">
+              {c.items.length === 0
+                ? [0, 1, 2].map((i) => <div key={i} className="h-14 border-2 border-dashed border-slate-200" style={{ borderRadius: "var(--radius-sm)" }} />)
+                : c.items.map((q, i) => (
+                    // <details> opens and closes without JavaScript, so it works on the server-rendered site.
+                    <details key={i} className="group bg-slate-50 ring-1 ring-black/5 open:bg-white open:shadow-lg" style={{ borderRadius: "var(--radius-sm)" }}>
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold [&::-webkit-details-marker]:hidden">
+                        {q.question}
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg leading-none text-white transition group-open:rotate-45" style={{ background: "var(--accent)" }}>
+                          +
+                        </span>
+                      </summary>
+                      {q.answer && <p className="whitespace-pre-line px-5 pb-5 text-slate-600">{q.answer}</p>}
+                    </details>
+                  ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "cta": {
+      const c = section.content;
+      return (
+        <section className="py-12 @2xl:py-16">
+          <div className={wrap}>
+            <div
+              className="relative overflow-hidden p-10 text-center text-white @2xl:p-14"
+              style={{ borderRadius: "var(--radius)", background: "linear-gradient(120deg, var(--primary), color-mix(in srgb, var(--primary) 55%, var(--accent)))" }}
+            >
+              <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full opacity-40 blur-3xl" style={{ background: "var(--accent)" }} />
+              <h2 className="relative text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+              {c.text && <p className="relative mx-auto mt-3 max-w-xl text-lg text-white/80">{c.text}</p>}
+              <Nav
+                slug={c.buttonPage}
+                className="relative mt-8 inline-flex items-center gap-2 bg-white px-7 py-3.5 font-bold shadow-xl transition hover:-translate-y-0.5"
+                style={{ color: "var(--primary)", borderRadius: "var(--radius-sm)" }}
+              >
+                {c.buttonText} →
+              </Nav>
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "location": {
+      const c = section.content;
+      const mapLink = c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}` : null;
+      const telHref = `tel:${c.phone.replace(/[^\d+]/g, "")}`;
+      return (
+        <section className="bg-slate-50 py-16 @2xl:py-24">
+          <div className={`${wrap} grid gap-8 @3xl:grid-cols-2`}>
+            <div>
+              <Eyebrow>Find us</Eyebrow>
+              <h2 className="text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+              <dl className="mt-6 space-y-5">
+                {c.address && (
+                  <div>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Address</dt>
+                    <dd className="mt-1 whitespace-pre-line text-lg">{c.address}</dd>
+                    {mapLink && (
+                      <a href={mapLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-bold underline" style={{ color: "var(--accent)" }}>
+                        Open in Google Maps ↗
+                      </a>
+                    )}
+                  </div>
+                )}
+                {c.phone && (
+                  <div>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Phone</dt>
+                    <dd className="mt-1 text-lg">
+                      <a href={telHref} className="hover:underline">
+                        {c.phone}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+                {c.email && (
+                  <div>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Email</dt>
+                    <dd className="mt-1 text-lg">
+                      <a href={`mailto:${c.email}`} className="hover:underline">
+                        {c.email}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+                {!c.address && !c.phone && !c.email && <p className="text-slate-400">Add your address, phone and email.</p>}
+              </dl>
+            </div>
+            <div className="bg-white p-7 shadow-sm ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
+              <h3 className="text-lg font-bold">Opening hours</h3>
+              {c.hours.length ? (
+                <table className="mt-4 w-full text-left">
+                  <tbody className="divide-y divide-slate-100">
+                    {c.hours.map((h, i) => (
+                      <tr key={i}>
+                        <th scope="row" className="py-2.5 pr-4 font-semibold">
+                          {h.days}
+                        </th>
+                        <td className="py-2.5 text-right text-slate-600">{h.time || "Closed"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="mt-4 text-slate-400">Add your opening hours.</p>
+              )}
             </div>
           </div>
         </section>

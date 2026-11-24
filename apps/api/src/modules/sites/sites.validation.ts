@@ -22,6 +22,8 @@ export const createSiteSchema = z.object({
 export const saveDraftSchema = z.object({
   content: siteContentSchema,
   theme: themeSchema.optional(),
+  /** Background save from the editor: may update the latest draft instead of adding a version. */
+  autosave: z.boolean().optional(),
 });
 
 export type CreateSiteInput = z.infer<typeof createSiteSchema>;

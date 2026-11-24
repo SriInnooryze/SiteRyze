@@ -41,6 +41,10 @@ npm run dev:api       # 2. API on http://localhost:4000
 npm run dev:web       # 3. App on http://localhost:3000
 ```
 
+If `db:local` warns that the `siteryze` database is not UTF-8 (older installs on Windows),
+stop the API and run `npm run db:convert-utf8` once. It copies your data into a UTF-8
+database (so ₹ and non-English text work) and keeps the old one as a backup.
+
 The first time only, after `db:local` is running:
 
 ```powershell
@@ -95,6 +99,14 @@ and that fake image files are rejected.
   business is taken from the subdomain, not the form. A hidden honeypot field drops bots,
   and each visitor IP may send 5 enquiries per site per 10 minutes (in memory for now;
   needs Redis with more than one server). Owners read them at `/enquiries`.
+
+- **Editor safety net.** Undo/redo (Ctrl+Z, Ctrl+Y) for every change; typing in one field
+  is grouped into one step. Changes autosave 3 seconds after you stop. Autosaves update the
+  current unpublished draft instead of adding a version each time (one version per 10-minute
+  editing session); the live version is never changed. "Save" still adds a version on purpose.
+- **Section types.** Banner, Cards, About, Gallery, Key numbers, Testimonials, Pricing, FAQ,
+  Call to action, Location & hours, Enquiry form. Quotes, prices and numbers start empty:
+  the product never invents facts, and empty lists are hidden on the live site.
 
 ## API module pattern
 
