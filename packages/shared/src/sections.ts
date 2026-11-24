@@ -90,15 +90,23 @@ export const sectionSchema = z.discriminatedUnion("type", [
 
 export const SECTION_TYPES = ["hero", "services", "about", "gallery", "enquiryForm"] as const;
 
+/** Page addresses the platform uses itself (API calls, live-site route, Next.js assets). */
+export const RESERVED_SLUGS = ["/api", "/s", "/_next"];
+export const MAX_PAGES = 10;
+
 export const pageSchema = z.object({
-  slug: z.string().regex(/^\/[a-z0-9-]*$/, "Slug must look like / or /about"),
+  slug: z
+    .string()
+    .max(60)
+    .regex(/^\/[a-z0-9-]*$/, "Page address must look like /about (lowercase letters, numbers, hyphens)")
+    .refine((s) => !RESERVED_SLUGS.includes(s), "That page address is reserved. Pick another."),
   title: text(60).min(1, "Can't be empty"),
   seo: z.object({ title: text(70), description: text(160) }),
   sections: z.array(sectionSchema).max(30),
 });
 
 export const siteContentSchema = z
-  .object({ pages: z.array(pageSchema).min(1).max(10) })
+  .object({ pages: z.array(pageSchema).min(1).max(MAX_PAGES, `A site can have up to ${MAX_PAGES} pages`) })
   .superRefine((content, ctx) => {
     const slugs = content.pages.map((p) => p.slug);
     if (new Set(slugs).size !== slugs.length) {

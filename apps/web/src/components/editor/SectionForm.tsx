@@ -1,6 +1,8 @@
 "use client";
 
-import { ENQUIRY_FIELDS, type Page, type Section } from "@siteryze/shared";
+import { ENQUIRY_FIELDS, RESERVED_SLUGS, type Page, type Section } from "@siteryze/shared";
+import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { ImagePicker } from "./ImagePicker";
 import { ListEditor, TextArea, TextInput } from "./fields";
 
@@ -140,10 +142,44 @@ export function SectionForm({ section, onChange }: { section: Section; onChange:
 }
 
 /** Page title and search-engine settings, shown when no section is selected. */
-export function PageSettings({ page, onChange }: { page: Page; onChange: (next: Page) => void }) {
+export function PageSettings({
+  page,
+  onChange,
+  takenSlugs,
+  position,
+  onMove,
+  onDelete,
+}: {
+  page: Page;
+  onChange: (next: Page) => void;
+  takenSlugs: string[];
+  position: { index: number; count: number };
+  onMove: (direction: -1 | 1) => void;
+  onDelete: () => void;
+}) {
+  const isHome = page.slug === "/";
   return (
     <div className="space-y-5">
       <TextInput label="Menu title" value={page.title} max={60} onChange={(title) => onChange({ ...page, title })} />
+
+      {isHome ? (
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">This is your home page. Its address is always “/”.</p>
+      ) : (
+        <AddressField key={page.slug} slug={page.slug} takenSlugs={takenSlugs} onChange={(slug) => onChange({ ...page, slug })} />
+      )}
+
+      <div>
+        <p className="label mb-2">Position in the menu</p>
+        <div className="flex gap-2">
+          <button type="button" className="btn-outline btn-sm flex-1" disabled={position.index === 0} onClick={() => onMove(-1)}>
+            <ArrowLeft className="h-3.5 w-3.5" /> Move left
+          </button>
+          <button type="button" className="btn-outline btn-sm flex-1" disabled={position.index === position.count - 1} onClick={() => onMove(1)}>
+            Move right <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-slate-200 p-4">
         <p className="label mb-3">How this page looks on Google</p>
         <div className="mb-4 rounded-xl bg-slate-50 p-3">
@@ -155,6 +191,51 @@ export function PageSettings({ page, onChange }: { page: Page; onChange: (next: 
           <TextArea label="Search description" value={page.seo.description} max={160} onChange={(description) => onChange({ ...page, seo: { ...page.seo, description } })} />
         </div>
       </div>
+
+      {!isHome && (
+        <button type="button" className="btn-ghost w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={onDelete}>
+          <Trash2 className="h-4 w-4" /> Delete this page
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Page address editor. Only valid, unused addresses are applied, so two pages can
+ * never share an address; anything else shows a hint and waits.
+ */
+function AddressField({ slug, takenSlugs, onChange }: { slug: string; takenSlugs: string[]; onChange: (slug: string) => void }) {
+  const [value, setValue] = useState(slug.slice(1));
+  const candidate = `/${value}`;
+  const error = !value
+    ? "Enter an address"
+    : !/^[a-z0-9-]+$/.test(value)
+      ? "Use lowercase letters, numbers and hyphens"
+      : RESERVED_SLUGS.includes(candidate)
+        ? "That address is reserved"
+        : takenSlugs.includes(candidate)
+          ? "Another page already uses this address"
+          : "";
+
+  return (
+    <div className="space-y-1">
+      <span className="label">Page address</span>
+      <div className={`flex items-stretch overflow-hidden rounded-xl border bg-white shadow-sm ${error ? "border-rose-300" : "border-slate-200 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100"}`}>
+        <span className="flex items-center border-r border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-500">/</span>
+        <input
+          className="min-w-0 flex-1 px-3 py-2.5 text-sm outline-none"
+          value={value}
+          maxLength={59}
+          onChange={(e) => {
+            const next = e.target.value.toLowerCase().replace(/\s+/g, "-");
+            setValue(next);
+            const nextSlug = `/${next}`;
+            if (next && /^[a-z0-9-]+$/.test(next) && !RESERVED_SLUGS.includes(nextSlug) && !takenSlugs.includes(nextSlug)) onChange(nextSlug);
+          }}
+        />
+      </div>
+      {error ? <p className="text-xs text-rose-600">{error}</p> : <p className="text-xs text-slate-500">Changing it updates the menu links automatically.</p>}
     </div>
   );
 }

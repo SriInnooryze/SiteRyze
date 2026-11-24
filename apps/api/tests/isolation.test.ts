@@ -297,3 +297,29 @@ describe("enquiries", () => {
     await request(app).delete(`/api/enquiries/${id}`).set(auth(a.token)).expect(204);
   });
 });
+
+describe("pages", () => {
+  async function draftWith(extraPages: object[]) {
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const content = structuredClone(own.body.draft.content);
+    content.pages.push(...extraPages);
+    return request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content });
+  }
+  const page = (slug: string) => ({ slug, title: "Extra", seo: { title: "", description: "" }, sections: [] });
+
+  it("accepts a new page", async () => {
+    expect((await draftWith([page("/our-team")])).status).toBe(200);
+  });
+
+  it("rejects reserved and duplicate page addresses", async () => {
+    expect((await draftWith([page("/api")])).status).toBe(400);
+    expect((await draftWith([page("/s")])).status).toBe(400);
+    expect((await draftWith([page("/our-team"), page("/our-team")])).status).toBe(400);
+  });
+
+  it("caps a site at 10 pages", async () => {
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const extra = Array.from({ length: 11 - own.body.draft.content.pages.length }, (_, i) => page(`/extra-${i}`));
+    expect((await draftWith(extra)).status).toBe(400);
+  });
+});

@@ -1,8 +1,13 @@
 "use client";
 
 import {
+  MAX_PAGES,
+  RESERVED_SLUGS,
   SECTION_TYPES,
   moveItem,
+  newPage,
+  slugFor,
+  uniqueSlug,
   newSection,
   siteContentSchema,
   themeSchema,
@@ -59,6 +64,8 @@ function Editor() {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [tab, setTab] = useState<Tab>("sections");
   const [adding, setAdding] = useState(false);
+  const [addingPage, setAddingPage] = useState(false);
+  const [newPageTitle, setNewPageTitle] = useState("");
 
   // Load the saved draft into the editor once.
   useEffect(() => {
@@ -185,6 +192,46 @@ function Editor() {
     setSelectedId(null);
   }
 
+  /* ---------- Pages ---------- */
+
+  function closeAddPage() {
+    setAddingPage(false);
+    setNewPageTitle("");
+  }
+
+  function addPage() {
+    const title = newPageTitle.trim();
+    if (!title || content!.pages.length >= MAX_PAGES) return;
+    const created = newPage(title, content!.pages, RESERVED_SLUGS);
+    change({ ...content!, pages: [...content!.pages, created] });
+    goToPage(created.slug);
+    setSelectedId(created.sections[0]?.id ?? null);
+    closeAddPage();
+    toast.success(`Page “${title}” added. Edit its banner, then add more sections.`);
+  }
+
+  /** Page settings changes; keeps the editor on the page if its address changes. */
+  function updateCurrentPage(next: Page) {
+    updatePage(next);
+    if (next.slug !== page.slug) setSlug(next.slug);
+  }
+
+  function movePage(direction: -1 | 1) {
+    change({ ...content!, pages: moveItem(content!.pages, pageIndex, direction) });
+  }
+
+  async function deletePage() {
+    const ok = await confirmDialog({
+      title: `Delete the “${page.title}” page?`,
+      message: "Its sections go too. You can bring it back from History until you save over it.",
+      confirmLabel: "Delete page",
+      danger: true,
+    });
+    if (!ok) return;
+    change({ ...content!, pages: content!.pages.filter((_, i) => i !== pageIndex) });
+    goToPage("/");
+  }
+
   const status = dirty
     ? { label: "Unsaved changes", cls: "badge-warn" }
     : isLive
@@ -288,7 +335,12 @@ function Editor() {
             {tab === "sections" && (
               <div className="space-y-5">
                 <div>
-                  <p className="label mb-2">Pages</p>
+                  <p className="label mb-2">
+                    Pages{" "}
+                    <span className="font-normal text-slate-400">
+                      ({content.pages.length}/{MAX_PAGES})
+                    </span>
+                  </p>
                   <div className="flex flex-wrap gap-1.5">
                     {content.pages.map((p) => (
                       <button
@@ -299,7 +351,52 @@ function Editor() {
                         {p.title}
                       </button>
                     ))}
+                    {!addingPage && content.pages.length < MAX_PAGES && (
+                      <button
+                        onClick={() => setAddingPage(true)}
+                        className="flex items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 py-1 text-xs font-semibold text-slate-500 transition hover:border-brand-400 hover:text-brand-700"
+                      >
+                        <Plus className="h-3 w-3" /> Add page
+                      </button>
+                    )}
                   </div>
+                  {addingPage && (
+                    <form
+                      className="mt-2 animate-pop-in space-y-2 rounded-2xl border border-brand-200 bg-brand-50/50 p-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        addPage();
+                      }}
+                    >
+                      <label className="block space-y-1">
+                        <span className="label">New page name</span>
+                        <input
+                          autoFocus
+                          className="input py-2"
+                          maxLength={60}
+                          placeholder="e.g. Our Team, Pricing, FAQ"
+                          value={newPageTitle}
+                          onChange={(e) => setNewPageTitle(e.target.value)}
+                          onKeyDown={(e) => e.key === "Escape" && closeAddPage()}
+                        />
+                      </label>
+                      {newPageTitle.trim() && (
+                        <p className="text-[11px] text-slate-500">
+                          Address: {site.subdomain}.siteryze.com
+                          <strong>{uniqueSlug(slugFor(newPageTitle), content.pages.map((p) => p.slug), RESERVED_SLUGS)}</strong>
+                        </p>
+                      )}
+                      <div className="flex gap-2">
+                        <button className="btn btn-sm flex-1" disabled={!newPageTitle.trim()}>
+                          <Plus className="h-3.5 w-3.5" /> Add page
+                        </button>
+                        <button type="button" className="btn-outline btn-sm" onClick={closeAddPage}>
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {content.pages.length >= MAX_PAGES && <p className="mt-2 text-[11px] text-slate-500">You have reached the {MAX_PAGES}-page limit.</p>}
                 </div>
 
                 <div>
@@ -458,7 +555,14 @@ function Editor() {
                 <p className="text-xs text-slate-500">Click any section in the preview to edit it.</p>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                <PageSettings page={page} onChange={updatePage} />
+                <PageSettings
+                  page={page}
+                  onChange={updateCurrentPage}
+                  takenSlugs={content.pages.filter((_, i) => i !== pageIndex).map((p) => p.slug)}
+                  position={{ index: pageIndex, count: content.pages.length }}
+                  onMove={movePage}
+                  onDelete={() => void deletePage()}
+                />
               </div>
             </>
           )}

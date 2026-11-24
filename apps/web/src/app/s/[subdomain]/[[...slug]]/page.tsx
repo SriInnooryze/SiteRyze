@@ -23,8 +23,10 @@ const API = process.env.API_URL ?? "http://localhost:4000";
 
 async function loadSite(subdomain: string): Promise<PublishedSite | null> {
   if (!/^[a-z0-9-]{1,32}$/.test(subdomain)) return null;
-  // Short cache: a publish shows up within a few seconds.
-  const res = await fetch(`${API}/api/public/sites/${subdomain}`, { next: { revalidate: 5 } });
+  // Always fresh, so a page is live the moment the owner publishes it. (A time-based
+  // cache served one stale copy after each publish.) Add on-demand revalidation
+  // here if traffic ever needs caching.
+  const res = await fetch(`${API}/api/public/sites/${subdomain}`, { cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Site API returned ${res.status}`);
   return res.json();

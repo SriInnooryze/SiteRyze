@@ -1,4 +1,4 @@
-import type { Section, SectionType } from "./sections";
+import type { Page, Section, SectionType } from "./sections";
 
 /** Names shown in the editor's "Add section" menu and section list. */
 export const SECTION_LABELS: Record<SectionType, string> = {
@@ -46,4 +46,34 @@ export function moveItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const copy = list.slice();
   [copy[index], copy[target]] = [copy[target], copy[index]];
   return copy;
+}
+
+/** "Our Team & Coaches" -> "/our-team-coaches". Home is always "/". */
+export function slugFor(title: string): string {
+  const base = title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50);
+  return `/${base || "page"}`;
+}
+
+/** Makes a page address unique and not reserved: /team, /team-2, /team-3 ... */
+export function uniqueSlug(wanted: string, taken: Iterable<string>, reserved: string[]): string {
+  const used = new Set([...taken, ...reserved]);
+  if (!used.has(wanted)) return wanted;
+  for (let n = 2; ; n++) {
+    const candidate = `${wanted}-${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+
+/** A new page with a starter banner, ready to edit. */
+export function newPage(title: string, existing: { slug: string; sections: { id: string }[] }[], reserved: string[]): Page {
+  const slug = uniqueSlug(slugFor(title), existing.map((p) => p.slug), reserved);
+  const ids = existing.flatMap((p) => p.sections.map((s) => s.id));
+  const banner = newSection("hero", ids);
+  if (banner.type === "hero") banner.content.title = title;
+  return { slug, title, seo: { title: "", description: "" }, sections: [banner] };
 }
