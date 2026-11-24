@@ -17,7 +17,7 @@ export const heroSection = z.object({
   type: z.literal("hero"),
   id: sectionId,
   content: z.object({
-    title: text(120).min(1),
+    title: text(120).min(1, "Can't be empty"),
     text: text(400),
     buttonText: text(40),
     imageId: z.string().max(40).nullable().optional(),
@@ -29,10 +29,10 @@ export const servicesSection = z.object({
   type: z.literal("services"),
   id: sectionId,
   content: z.object({
-    heading: text(80).min(1),
+    heading: text(80).min(1, "Can't be empty"),
     intro: text(400),
     items: z
-      .array(z.object({ title: text(80).min(1), description: text(300) }))
+      .array(z.object({ title: text(80).min(1, "Can't be empty"), description: text(300) }))
       .max(12),
     placeholder,
   }),
@@ -42,7 +42,7 @@ export const aboutSection = z.object({
   type: z.literal("about"),
   id: sectionId,
   content: z.object({
-    heading: text(80).min(1),
+    heading: text(80).min(1, "Can't be empty"),
     text: text(2000),
     highlights: z.array(text(120)).max(6),
     placeholder,
@@ -53,7 +53,7 @@ export const gallerySection = z.object({
   type: z.literal("gallery"),
   id: sectionId,
   content: z.object({
-    heading: text(80).min(1),
+    heading: text(80).min(1, "Can't be empty"),
     images: z
       .array(z.object({ imageId: z.string().max(40), caption: text(120) }))
       .max(24),
@@ -67,7 +67,7 @@ export const enquiryFormSection = z.object({
   type: z.literal("enquiryForm"),
   id: sectionId,
   content: z.object({
-    heading: text(80).min(1),
+    heading: text(80).min(1, "Can't be empty"),
     text: text(300),
     fields: z
       .array(z.enum(ENQUIRY_FIELDS))
@@ -75,7 +75,7 @@ export const enquiryFormSection = z.object({
       .refine((f) => f.includes("email") || f.includes("phone"), {
         message: "An enquiry form needs an email or phone field",
       }),
-    buttonText: text(40).min(1),
+    buttonText: text(40).min(1, "Can't be empty"),
     placeholder,
   }),
 });
@@ -92,7 +92,7 @@ export const SECTION_TYPES = ["hero", "services", "about", "gallery", "enquiryFo
 
 export const pageSchema = z.object({
   slug: z.string().regex(/^\/[a-z0-9-]*$/, "Slug must look like / or /about"),
-  title: text(60).min(1),
+  title: text(60).min(1, "Can't be empty"),
   seo: z.object({ title: text(70), description: text(160) }),
   sections: z.array(sectionSchema).max(30),
 });

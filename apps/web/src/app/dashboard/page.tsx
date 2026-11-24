@@ -73,9 +73,14 @@ function Dashboard() {
                   {s.subdomain}.siteryze.com · {s.layoutKey} · {s.publishedVersionId ? "Published" : "Draft only"}
                 </p>
               </div>
-              <Link href={`/preview/${s.id}`} className="btn-outline">
-                Preview
-              </Link>
+              <div className="flex gap-2">
+                <Link href={`/preview/${s.id}`} className="btn-outline">
+                  Preview
+                </Link>
+                <Link href={`/sites/${s.id}`} className="btn">
+                  Edit
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

@@ -22,6 +22,10 @@ export async function versions(req: Request, res: Response) {
   res.json(await sites.listVersions(authOf(req).businessId, req.params.id));
 }
 
+export async function version(req: Request, res: Response) {
+  res.json(await sites.getVersion(authOf(req).businessId, req.params.id, req.params.versionId));
+}
+
 export async function publish(req: Request, res: Response) {
   res.json(await sites.publish(authOf(req), req.params.id));
 }

@@ -94,7 +94,8 @@ lives in `prisma/schema.prisma`.
 ## Not done yet
 
 - Stage 2: AI draft (needs the approved AI provider and cost limits).
-- Stage 3: visual editor and chat edits.
+- Stage 3: chat edits ("make this headline shorter"). They need the AI service, so they wait
+  for the AI provider. The visual editor itself is done (`apps/web/src/app/sites/[id]`).
 - Stage 4: public renderer on subdomains, enquiry form submission.
 - LeadRyze link: confirm the LeadRyze endpoint and auth for fetching a tenant logo, and
   how a SiteRyze business gets linked to its LeadRyze tenant (`crmTenantId`).

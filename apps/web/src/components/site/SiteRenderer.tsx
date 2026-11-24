@@ -12,6 +12,9 @@ interface Props {
   currentSlug: string;
   onNavigate?: (slug: string) => void;
   mode: RenderMode;
+  /** Editor only: highlight a section and let the owner click to select it. */
+  selectedSectionId?: string | null;
+  onSelectSection?: (id: string) => void;
 }
 
 /**
@@ -19,7 +22,17 @@ interface Props {
  * and (in Stage 4) the public site. React escapes all text, and only these known
  * section types can render, so stored content can never inject HTML or scripts.
  */
-export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug, onNavigate, mode }: Props) {
+export function SiteRenderer({
+  siteName,
+  logoMediaId,
+  theme,
+  pages,
+  currentSlug,
+  onNavigate,
+  mode,
+  selectedSectionId,
+  onSelectSection,
+}: Props) {
   const page = pages.find((p) => p.slug === currentSlug) ?? pages[0];
   const style = {
     "--primary": theme.primary ?? "#111827",
@@ -50,9 +63,19 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
           ))}
         </div>
       </nav>
-      {page.sections.map((s) => (
-        <SectionView key={s.id} section={s} mode={mode} />
-      ))}
+      {page.sections.map((s) =>
+        onSelectSection ? (
+          <div
+            key={s.id}
+            onClick={() => onSelectSection(s.id)}
+            className={`cursor-pointer ${s.id === selectedSectionId ? "ring-4 ring-inset ring-blue-500" : "hover:ring-2 hover:ring-inset hover:ring-blue-300"}`}
+          >
+            <SectionView section={s} mode={mode} />
+          </div>
+        ) : (
+          <SectionView key={s.id} section={s} mode={mode} />
+        ),
+      )}
       <footer className="px-6 py-6 text-center text-xs text-gray-500">© {siteName}</footer>
     </div>
   );
@@ -140,7 +163,7 @@ function renderSection(section: Section): ReactNode {
           <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
             {c.images.length === 0
               ? [0, 1, 2].map((i) => <div key={i} className="aspect-square bg-gray-100" style={{ borderRadius: "var(--radius)" }} />)
-              : c.images.map((img) => (
+              : c.images.filter((img) => img.imageId).map((img) => (
                   <figure key={img.imageId}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={mediaUrl(img.imageId)} alt={img.caption} className="aspect-square w-full object-cover" style={{ borderRadius: "var(--radius)" }} />

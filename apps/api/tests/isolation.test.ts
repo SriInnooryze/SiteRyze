@@ -210,3 +210,16 @@ describe("logo", () => {
     expect(me.body.logoMediaId).toBeNull();
   });
 });
+
+describe("version restore", () => {
+  it("returns one version's content to its owner only", async () => {
+    const versions = await request(app).get(`/api/sites/${siteA}/versions`).set(auth(a.token));
+    const oldest = versions.body.at(-1).id;
+
+    const own = await request(app).get(`/api/sites/${siteA}/versions/${oldest}`).set(auth(a.token));
+    expect(own.status).toBe(200);
+    expect(own.body.content.pages.length).toBeGreaterThan(0);
+
+    expect((await request(app).get(`/api/sites/${siteA}/versions/${oldest}`).set(auth(b.token))).status).toBe(404);
+  });
+});

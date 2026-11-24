@@ -11,6 +11,7 @@ export const subdomainSchema = z
   .refine((s) => !RESERVED.has(s), "That name is reserved");
 
 export const siteIdParams = z.object({ id: z.string().min(1).max(40) });
+export const versionParams = siteIdParams.extend({ versionId: z.string().min(1).max(40) });
 
 export const createSiteSchema = z.object({
   name: z.string().trim().min(1).max(100),

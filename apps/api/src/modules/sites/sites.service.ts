@@ -85,6 +85,17 @@ export async function listVersions(businessId: string, siteId: string) {
   });
 }
 
+/** One saved version's content, so the editor can restore it as a new draft. */
+export async function getVersion(businessId: string, siteId: string, versionId: string) {
+  await findOwnSite(businessId, siteId);
+  const version = await prisma.siteVersion.findFirst({
+    where: { id: versionId, siteId, businessId },
+    select: { id: true, status: true, content: true, createdAt: true },
+  });
+  if (!version) throw notFound("Version");
+  return version;
+}
+
 /** Publishing only moves a pointer. Nothing is copied, so a draft can never leak. */
 export async function publish(auth: AuthContext, siteId: string) {
   const site = await findOwnSite(auth.businessId, siteId);
