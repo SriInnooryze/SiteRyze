@@ -1,4 +1,4 @@
-import { buildInitialContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
+import { buildInitialContent, normalizeContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
@@ -61,7 +61,8 @@ export async function getSite(businessId: string, siteId: string) {
     ? await prisma.siteVersion.findFirst({ where: { id: site.draftVersionId, businessId }, select: { id: true, content: true, createdAt: true } })
     : null;
   const business = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { logoMediaId: true } });
-  return { site, draft, logoMediaId: business.logoMediaId };
+  // Older drafts may use previous content shapes; the editor always gets the current one.
+  return { site, draft: draft && { ...draft, content: normalizeContent(draft.content) }, logoMediaId: business.logoMediaId };
 }
 
 /** Each save is a new immutable version; the draft pointer moves to it. */
@@ -118,7 +119,7 @@ export async function getVersion(businessId: string, siteId: string, versionId: 
     select: { id: true, status: true, content: true, createdAt: true },
   });
   if (!version) throw notFound("Version");
-  return version;
+  return { ...version, content: normalizeContent(version.content) };
 }
 
 /** Publishing only moves a pointer. Nothing is copied, so a draft can never leak. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formFieldsSchema, normalizeFields } from "./formFields";
 
 /**
  * Section schemas: the contract between the AI, the editor and the renderer.
@@ -61,20 +62,14 @@ export const gallerySection = z.object({
   }),
 });
 
-export const ENQUIRY_FIELDS = ["name", "email", "phone", "company", "message"] as const;
-
 export const enquiryFormSection = z.object({
   type: z.literal("enquiryForm"),
   id: sectionId,
   content: z.object({
     heading: text(80).min(1, "Can't be empty"),
     text: text(300),
-    fields: z
-      .array(z.enum(ENQUIRY_FIELDS))
-      .min(1)
-      .refine((f) => f.includes("email") || f.includes("phone"), {
-        message: "An enquiry form needs an email or phone field",
-      }),
+    /** Owner-defined fields; old string lists are converted automatically. */
+    fields: formFieldsSchema,
     buttonText: text(40).min(1, "Can't be empty"),
     placeholder,
   }),
@@ -222,3 +217,19 @@ export type SectionType = Section["type"];
 export type Page = z.infer<typeof pageSchema>;
 export type SiteContent = z.infer<typeof siteContentSchema>;
 export type Theme = z.infer<typeof themeSchema>;
+
+/**
+ * Brings stored content up to date before the editor or renderer sees it
+ * (e.g. old enquiry forms stored fields as plain names). Safe to run twice.
+ */
+export function normalizeContent<T>(content: T): T {
+  const c = content as { pages?: { sections?: { type?: string; content?: { fields?: unknown } }[] }[] };
+  if (!c?.pages) return content;
+  return {
+    ...c,
+    pages: c.pages.map((p) => ({
+      ...p,
+      sections: (p.sections ?? []).map((s) => (s.type === "enquiryForm" && s.content ? { ...s, content: { ...s.content, fields: normalizeFields(s.content.fields) } } : s)),
+    })),
+  } as T;
+}

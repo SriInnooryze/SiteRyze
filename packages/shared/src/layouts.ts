@@ -1,3 +1,4 @@
+import { defaultFormFields } from "./formFields";
 import type { Page, SiteContent, Theme } from "./sections";
 
 /**
@@ -26,7 +27,7 @@ const enquiry = (id: string, heading: string, text: string, buttonText: string) 
   content: {
     heading,
     text,
-    fields: ["name", "email", "phone", "company", "message"] as ("name" | "email" | "phone" | "company" | "message")[],
+    fields: defaultFormFields(),
     buttonText,
   },
 });

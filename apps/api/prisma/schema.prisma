@@ -155,6 +155,8 @@ model Enquiry {
   phone      String?
   company    String?
   message    String?
+  /// Answers to the owner's custom fields: [{ label, value }] in form order.
+  answers    Json?
   /// Set when the owner opens it in the inbox. Null = unread.
   readAt     DateTime?
   createdAt  DateTime @default(now())

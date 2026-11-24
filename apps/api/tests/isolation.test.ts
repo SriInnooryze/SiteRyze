@@ -242,20 +242,30 @@ describe("create site", () => {
 });
 
 describe("enquiries", () => {
-  const send = (sub: string, body: object, ip = "203.0.113.10") =>
-    request(app).post(`/api/public/sites/${sub}/enquiries`).set("X-Forwarded-For", ip).send(body);
+  // The starter "Contact" page form: name, email (required), phone, message.
+  const send = (sub: string, values: object, ip = "203.0.113.10", extra: object = {}) =>
+    request(app)
+      .post(`/api/public/sites/${sub}/enquiries`)
+      .set("X-Forwarded-For", ip)
+      .send({ formId: "contact-enquiry", values, ...extra });
 
   it("refuses enquiries for a site that is not published", async () => {
     expect((await send("bravo-sneaky", { email: "x@example.com" })).status).toBe(404);
   });
 
-  it("needs an email or a phone number", async () => {
+  it("refuses a form id that is not on the published site", async () => {
+    const res = await request(app).post("/api/public/sites/alpha-pumps/enquiries").send({ formId: "no-such-form", values: { email: "x@example.com" } });
+    expect(res.status).toBe(404);
+  });
+
+  it("enforces the form's required fields, with a message per field", async () => {
     const res = await send("alpha-pumps", { name: "No contact" });
     expect(res.status).toBe(400);
+    expect(res.body.error.issues).toEqual([{ path: "email", message: "This is required" }]);
   });
 
   it("stores an enquiry for the business that owns the site", async () => {
-    const res = await send("alpha-pumps", { name: "Visitor One", email: "Visitor@Example.com", message: "Price for 20 pumps?", businessId: "someone-else" });
+    const res = await send("alpha-pumps", { name: "Visitor One", email: "Visitor@Example.com", message: "Price for 20 pumps?" }, undefined, { businessId: "someone-else" });
     expect(res.status).toBe(201);
 
     const inbox = await request(app).get("/api/enquiries").set(auth(a.token));
@@ -265,7 +275,7 @@ describe("enquiries", () => {
   });
 
   it("silently drops bots that fill the hidden field", async () => {
-    const res = await send("alpha-pumps", { email: "bot@spam.test", website: "http://spam.test" });
+    const res = await send("alpha-pumps", { email: "bot@spam.test" }, undefined, { website: "http://spam.test" });
     expect(res.status).toBe(201);
     const inbox = await request(app).get("/api/enquiries").set(auth(a.token));
     expect(inbox.body.items.some((e: { email: string }) => e.email === "bot@spam.test")).toBe(false);
@@ -377,5 +387,70 @@ describe("new section types", () => {
     const content = body.draft.content;
     content.pages[0].sections.push({ type: "location", id: "l2", content: { heading: "Visit", address: "", phone: "", email: "not-an-email", hours: [] } });
     expect((await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content })).status).toBe(400);
+  });
+});
+
+describe("custom form fields", () => {
+  const customFields = [
+    { id: "email", label: "Email", type: "email", required: true },
+    { id: "field-size", label: "Team size", type: "number", required: true },
+    { id: "field-plan", label: "Plan", type: "select", required: true, options: ["Basic", "Pro"] },
+    { id: "field-start", label: "Start date", type: "date", required: false },
+    { id: "field-terms", label: "I agree to be contacted", type: "checkbox", required: true },
+  ];
+
+  async function publishFormWith(fields: object[]) {
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const content = structuredClone(own.body.draft.content);
+    const contact = content.pages.find((p: { slug: string }) => p.slug === "/contact");
+    contact.sections = contact.sections.map((s: { type: string; content: object }) => (s.type === "enquiryForm" ? { ...s, content: { ...s.content, fields } } : s));
+    const saved = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content });
+    if (saved.status !== 200) return saved;
+    return request(app).post(`/api/sites/${siteA}/publish`).set(auth(a.token));
+  }
+  const submit = (values: object) =>
+    request(app).post("/api/public/sites/alpha-pumps/enquiries").set("X-Forwarded-For", "192.0.2.50").send({ formId: "contact-enquiry", values });
+
+  it("old forms with plain field names still load as field objects", async () => {
+    // Write an old-style form straight into the database, as sites saved before this change have.
+    const site = await prisma.site.findUniqueOrThrow({ where: { id: siteA } });
+    const version = await prisma.siteVersion.findUniqueOrThrow({ where: { id: site.draftVersionId! } });
+    const legacy = structuredClone(version.content) as { pages: { slug: string; sections: { type: string; content: { fields: unknown } }[] }[] };
+    legacy.pages.find((p) => p.slug === "/contact")!.sections[0].content.fields = ["name", "email", "message"];
+    await prisma.siteVersion.update({ where: { id: version.id }, data: { content: legacy as object } });
+
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const fields = own.body.draft.content.pages.find((p: { slug: string }) => p.slug === "/contact").sections[0].content.fields;
+    expect(fields).toEqual([
+      { id: "name", label: "Your name", type: "text", required: false },
+      { id: "email", label: "Email", type: "email", required: false },
+      { id: "message", label: "Message", type: "textarea", required: false },
+    ]);
+  });
+
+  it("rejects a form without email or phone, and a dropdown without options", async () => {
+    expect((await publishFormWith([{ id: "field-a", label: "Name", type: "text", required: false }])).status).toBe(400);
+    expect((await publishFormWith([{ id: "email", label: "Email", type: "email", required: true }, { id: "field-p", label: "Plan", type: "select", required: false, options: [] }])).status).toBe(400);
+  });
+
+  it("checks each field type and stores custom answers", async () => {
+    expect((await publishFormWith(customFields)).status).toBe(200);
+
+    const bad = await submit({ email: "a@b.co", "field-size": "lots", "field-plan": "Gold", "field-terms": false });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.issues.map((i: { path: string }) => i.path).sort()).toEqual(["field-plan", "field-size", "field-terms"]);
+
+    const good = await submit({ email: "Buyer@Example.com", "field-size": "12", "field-plan": "Pro", "field-start": "2026-12-01", "field-terms": true, "field-unknown": "ignored" });
+    expect(good.status).toBe(201);
+
+    const inbox = await request(app).get("/api/enquiries").set(auth(a.token));
+    const latest = inbox.body.items[0];
+    expect(latest.email).toBe("buyer@example.com");
+    expect(latest.answers).toEqual([
+      { label: "Team size", value: "12" },
+      { label: "Plan", value: "Pro" },
+      { label: "Start date", value: "2026-12-01" },
+      { label: "I agree to be contacted", value: "Yes" },
+    ]);
   });
 });

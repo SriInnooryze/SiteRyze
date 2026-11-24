@@ -108,6 +108,14 @@ and that fake image files are rejected.
   Call to action, Location & hours, Enquiry form. Quotes, prices and numbers start empty:
   the product never invents facts, and empty lists are hidden on the live site.
 
+- **Custom form fields.** Each enquiry form has its own field list: short text, long text,
+  email, phone, number, date, dropdown and checkbox, each with a label, required switch
+  and optional hint. `checkAnswers` in `packages/shared/src/formFields.ts` checks answers
+  in the browser and again on the server against the *published* form. Name, email, phone,
+  company and message also fill their own columns; other answers are kept in
+  `Enquiry.answers` with the label shown at the time. Forms saved in the old format
+  (plain field names) are converted when read (`normalizeContent`).
+
 ## API module pattern
 
 Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`

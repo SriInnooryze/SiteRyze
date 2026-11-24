@@ -1,3 +1,4 @@
+import { defaultFormFields } from "./formFields";
 import type { Page, Section, SectionType } from "./sections";
 
 /** Names shown in the editor's "Add section" menu and section list. */
@@ -41,7 +42,7 @@ export function newSection(type: SectionType, taken: Iterable<string>): Section 
     case "gallery":
       return { type, id, content: { heading: "Gallery", images: [], placeholder: true } };
     case "enquiryForm":
-      return { type, id, content: { heading: "Get in touch", text: "", fields: ["name", "email", "message"], buttonText: "Send enquiry" } };
+      return { type, id, content: { heading: "Get in touch", text: "", fields: defaultFormFields(), buttonText: "Send enquiry" } };
     // Quotes, prices and numbers are facts: start empty, never with made-up examples.
     case "testimonials":
       return { type, id, content: { heading: "What our customers say", items: [], placeholder: true } };

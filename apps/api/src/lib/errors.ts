@@ -3,6 +3,8 @@ export class AppError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Per-field problems, e.g. [{ path: "email", message: "Enter a valid email" }]. */
+    public issues?: { path: string; message: string }[],
   ) {
     super(message);
   }

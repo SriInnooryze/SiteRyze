@@ -297,7 +297,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 {c.text && <p className="relative mt-3 text-white/80">{c.text}</p>}
                 <p className="relative mt-8 text-sm text-white/60">We usually reply within one working day.</p>
               </div>
-              <EnquiryForm fields={c.fields} buttonText={c.buttonText} subdomain={subdomain} />
+              <EnquiryForm formId={section.id} fields={c.fields} buttonText={c.buttonText} subdomain={subdomain} />
             </div>
           </div>
         </section>

@@ -14,6 +14,8 @@ interface Enquiry {
   phone: string | null;
   company: string | null;
   message: string | null;
+  /** Answers to the owner's custom form fields, with the label used at the time. */
+  answers: { label: string; value: string }[] | null;
   readAt: string | null;
   createdAt: string;
   site: { id: string; name: string; subdomain: string };
@@ -159,6 +161,20 @@ function Enquiries() {
               {open.company && <Detail icon={Building2} label="Company" value={open.company} />}
               {open.name && <Detail icon={User} label="Name" value={open.name} />}
             </dl>
+
+            {open.answers && open.answers.length > 0 && (
+              <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200">
+                <p className="label border-b border-slate-100 bg-slate-50 px-4 py-2">Other answers</p>
+                <dl className="divide-y divide-slate-100">
+                  {open.answers.map((a, i) => (
+                    <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-2.5 text-sm">
+                      <dt className="text-slate-500">{a.label}</dt>
+                      <dd className="whitespace-pre-line font-semibold">{a.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
             <div className="mt-6 flex-1 rounded-2xl bg-slate-50 p-5">
               <p className="label mb-2">Message</p>

@@ -1,8 +1,9 @@
 "use client";
 
-import { ENQUIRY_FIELDS, RESERVED_SLUGS, type Page, type Section } from "@siteryze/shared";
+import { RESERVED_SLUGS, type Page, type Section } from "@siteryze/shared";
 import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { FormFieldsEditor } from "./FormFieldsEditor";
 import { ImagePicker } from "./ImagePicker";
 import { ListEditor, TextArea, TextInput } from "./fields";
 
@@ -126,22 +127,7 @@ export function SectionForm({
           <>
             <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
             <TextArea label="Text" value={c.text} max={300} onChange={(text) => update(s, { text })} />
-            <fieldset className="space-y-1">
-              <span className="text-xs font-medium text-gray-700">Fields</span>
-              <div className="flex flex-wrap gap-3 text-sm">
-                {ENQUIRY_FIELDS.map((f) => (
-                  <label key={f} className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={c.fields.includes(f)}
-                      onChange={(e) => update(s, { fields: e.target.checked ? ENQUIRY_FIELDS.filter((x) => x === f || c.fields.includes(x)) : c.fields.filter((x) => x !== f) })}
-                    />
-                    {f}
-                  </label>
-                ))}
-              </div>
-              {!c.fields.includes("email") && !c.fields.includes("phone") && <p className="text-xs text-red-600">Keep email or phone, or nobody can reply.</p>}
-            </fieldset>
+            <FormFieldsEditor fields={c.fields} onChange={(fields) => update(s, { fields })} />
             <TextInput label="Button text" value={c.buttonText} max={40} onChange={(buttonText) => update(s, { buttonText })} />
           </>
         );

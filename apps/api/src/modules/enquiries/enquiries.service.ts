@@ -8,6 +8,7 @@ const enquiryView = {
   phone: true,
   company: true,
   message: true,
+  answers: true,
   readAt: true,
   createdAt: true,
   site: { select: { id: true, name: true, subdomain: true } },
