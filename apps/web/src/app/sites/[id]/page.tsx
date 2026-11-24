@@ -18,7 +18,7 @@ import {
   type Theme,
 } from "@siteryze/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, CloudCheck, ExternalLink, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Redo2, Rocket, Save, Smartphone, Trash2, Undo2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, CloudCheck, ExternalLink, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Redo2, Rocket, Save, Settings, Smartphone, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -360,6 +360,9 @@ function Editor() {
         </div>
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <Link href={`/sites/${site.id}/settings`} className="btn-ghost" title="Site settings: name, address, unpublish, duplicate, delete" aria-label="Site settings">
+            <Settings className="h-4 w-4" />
+          </Link>
           <Link href={`/preview/${site.id}`} className="btn-ghost hidden lg:inline-flex" title="Full-screen preview">
             <Eye className="h-4 w-4" />
           </Link>

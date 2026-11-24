@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Eye, Globe, PenLine, Plus, Sparkles } from "lucide-react";
+import { ExternalLink, Eye, Globe, PenLine, Plus, Settings, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { NewSiteDialog } from "@/components/dashboard/NewSiteDialog";
@@ -116,6 +116,9 @@ function Dashboard() {
                   </Link>
                   <Link href={`/preview/${s.id}`} className="btn-outline py-2" aria-label="Preview">
                     <Eye className="h-4 w-4" />
+                  </Link>
+                  <Link href={`/sites/${s.id}/settings`} className="btn-outline py-2" aria-label="Site settings" title="Site settings">
+                    <Settings className="h-4 w-4" />
                   </Link>
                   {live && (
                     <a href={siteUrl(s.subdomain)} target="_blank" rel="noreferrer" className="btn-outline py-2" aria-label="View live site" title="View live site">

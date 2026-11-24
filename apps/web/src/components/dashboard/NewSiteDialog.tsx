@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { AddressInput } from "@/components/AddressInput";
 import { FormError } from "@/components/AuthLayout";
 import { toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
@@ -40,6 +41,7 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
   const [subdomainEdited, setSubdomainEdited] = useState(false);
   const [layoutKey, setLayoutKey] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [addressOk, setAddressOk] = useState(false);
 
   // Suggest the first layout matching the business type (B2B/B2C).
   const recommended = layouts.data?.find((l) => l.type === business?.type)?.key;
@@ -107,21 +109,20 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
                 }}
               />
             </label>
-            <label className="block space-y-1.5">
-              <span className="label">Web address</span>
-              <div className="flex items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100">
-                <input
-                  className="min-w-0 flex-1 px-3.5 py-2.5 text-sm outline-none"
-                  required
-                  value={subdomain}
-                  onChange={(e) => {
-                    setSubdomain(e.target.value.toLowerCase());
-                    setSubdomainEdited(true);
-                  }}
-                />
-                <span className="flex items-center border-l border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">.siteryze.com</span>
-              </div>
-            </label>
+            <div className="space-y-1.5">
+              <label className="label" htmlFor="new-site-address">
+                Web address
+              </label>
+              <AddressInput
+                id="new-site-address"
+                value={subdomain}
+                onStatus={setAddressOk}
+                onChange={(v) => {
+                  setSubdomain(v);
+                  setSubdomainEdited(true);
+                }}
+              />
+            </div>
           </div>
 
           <fieldset>
@@ -169,7 +170,7 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className="btn-outline" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn" disabled={create.isPending || !chosen}>
+          <button className="btn" disabled={create.isPending || !chosen || !addressOk}>
             {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Create and start editing
           </button>

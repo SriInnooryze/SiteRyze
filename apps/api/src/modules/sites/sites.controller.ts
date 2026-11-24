@@ -29,3 +29,25 @@ export async function version(req: Request, res: Response) {
 export async function publish(req: Request, res: Response) {
   res.json(await sites.publish(authOf(req), req.params.id));
 }
+
+export async function checkAddress(req: Request, res: Response) {
+  const q = req.query as { subdomain: string; siteId?: string };
+  res.json(await sites.checkAddress(authOf(req).businessId, q.subdomain, q.siteId));
+}
+
+export async function update(req: Request, res: Response) {
+  res.json(await sites.updateSite(authOf(req), req.params.id, req.body));
+}
+
+export async function unpublish(req: Request, res: Response) {
+  res.json(await sites.unpublish(authOf(req), req.params.id));
+}
+
+export async function duplicate(req: Request, res: Response) {
+  res.status(201).json(await sites.duplicateSite(authOf(req), req.params.id, req.body));
+}
+
+export async function remove(req: Request, res: Response) {
+  await sites.deleteSite(authOf(req), req.params.id, req.body.confirmSubdomain);
+  res.status(204).end();
+}

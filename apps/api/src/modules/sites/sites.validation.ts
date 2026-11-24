@@ -28,3 +28,27 @@ export const saveDraftSchema = z.object({
 
 export type CreateSiteInput = z.infer<typeof createSiteSchema>;
 export type SaveDraftInput = z.infer<typeof saveDraftSchema>;
+
+export const updateSiteSchema = z
+  .object({
+    name: z.string().trim().min(1, "Can't be empty").max(100).optional(),
+    subdomain: subdomainSchema.optional(),
+  })
+  .refine((v) => v.name !== undefined || v.subdomain !== undefined, "Nothing to change");
+
+export const duplicateSiteSchema = z.object({
+  name: z.string().trim().min(1, "Can't be empty").max(100),
+  subdomain: subdomainSchema,
+});
+
+/** Deleting asks for the site's web address, typed out, as a guard against slips. */
+export const deleteSiteSchema = z.object({ confirmSubdomain: z.string().trim().toLowerCase().max(40) });
+
+export const addressCheckQuery = z.object({
+  subdomain: z.string().max(60),
+  /** When renaming, the site's own current address counts as available. */
+  siteId: z.string().max(40).optional(),
+});
+
+export type UpdateSiteInput = z.infer<typeof updateSiteSchema>;
+export type DuplicateSiteInput = z.infer<typeof duplicateSiteSchema>;

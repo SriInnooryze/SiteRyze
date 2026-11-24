@@ -116,6 +116,11 @@ and that fake image files are rejected.
   `Enquiry.answers` with the label shown at the time. Forms saved in the old format
   (plain field names) are converted when read (`normalizeContent`).
 
+- **Site settings** (`/sites/:id/settings`): rename, change web address (the old one stops
+  working at once), unpublish (offline, nothing deleted), duplicate into a draft-only copy,
+  and delete (type the address to confirm; removes versions and enquiries, keeps images).
+  Address fields check availability as you type (`GET /api/sites/address-check`).
+
 ## API module pattern
 
 Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`

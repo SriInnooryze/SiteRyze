@@ -454,3 +454,62 @@ describe("custom form fields", () => {
     ]);
   });
 });
+
+describe("site settings", () => {
+  let copyId: string;
+
+  it("another business cannot rename, unpublish, duplicate, delete or probe A's site", async () => {
+    expect((await request(app).patch(`/api/sites/${siteA}`).set(auth(b.token)).send({ name: "Hijack" })).status).toBe(404);
+    expect((await request(app).post(`/api/sites/${siteA}/unpublish`).set(auth(b.token))).status).toBe(404);
+    expect((await request(app).post(`/api/sites/${siteA}/duplicate`).set(auth(b.token)).send({ name: "Copy", subdomain: "stolen-copy" })).status).toBe(404);
+    expect((await request(app).delete(`/api/sites/${siteA}`).set(auth(b.token)).send({ confirmSubdomain: "alpha-pumps" })).status).toBe(404);
+    expect((await request(app).get("/api/sites/address-check").query({ subdomain: "anything", siteId: siteA }).set(auth(b.token))).status).toBe(404);
+  });
+
+  it("checks whether an address is free", async () => {
+    const check = (subdomain: string, siteId?: string) => request(app).get("/api/sites/address-check").query({ subdomain, ...(siteId ? { siteId } : {}) }).set(auth(a.token));
+    expect((await check("alpha-pumps")).body.available).toBe(false);
+    expect((await check("alpha-pumps", siteA)).body.available).toBe(true); // its own address
+    expect((await check("brand-new-name")).body.available).toBe(true);
+    expect((await check("Bad Name!")).body.available).toBe(false);
+  });
+
+  it("renames and moves a site; the old address stops working", async () => {
+    const res = await request(app).patch(`/api/sites/${siteA}`).set(auth(a.token)).send({ name: "Alpha Pumps Ltd", subdomain: "alpha-pumps-new" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: "Alpha Pumps Ltd", subdomain: "alpha-pumps-new" });
+    expect((await request(app).get("/api/public/sites/alpha-pumps")).status).toBe(404);
+    expect((await request(app).get("/api/public/sites/alpha-pumps-new")).status).toBe(200);
+  });
+
+  it("will not move onto an address another site uses", async () => {
+    const res = await request(app).patch(`/api/sites/${siteA}`).set(auth(a.token)).send({ subdomain: "bravo-sneaky" });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("SUBDOMAIN_TAKEN");
+  });
+
+  it("duplicates into a draft-only copy", async () => {
+    const res = await request(app).post(`/api/sites/${siteA}/duplicate`).set(auth(a.token)).send({ name: "Alpha copy", subdomain: "alpha-copy" });
+    expect(res.status).toBe(201);
+    copyId = res.body.id;
+    expect(res.body.publishedVersionId).toBeNull();
+    const original = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const copy = await request(app).get(`/api/sites/${copyId}`).set(auth(a.token));
+    expect(copy.body.draft.content).toEqual(original.body.draft.content);
+    expect((await request(app).get(`/api/sites/${copyId}/versions`).set(auth(a.token))).body.length).toBe(1);
+  });
+
+  it("unpublishes: the live site goes offline but the draft stays", async () => {
+    expect((await request(app).post(`/api/sites/${siteA}/unpublish`).set(auth(a.token))).status).toBe(200);
+    expect((await request(app).get("/api/public/sites/alpha-pumps-new")).status).toBe(404);
+    expect((await request(app).get(`/api/sites/${siteA}`).set(auth(a.token))).body.draft).toBeTruthy();
+    expect((await request(app).post(`/api/sites/${siteA}/unpublish`).set(auth(a.token))).status).toBe(400);
+  });
+
+  it("deletes only when the address is typed exactly", async () => {
+    expect((await request(app).delete(`/api/sites/${copyId}`).set(auth(a.token)).send({ confirmSubdomain: "alpha-cop" })).status).toBe(400);
+    expect((await request(app).delete(`/api/sites/${copyId}`).set(auth(a.token)).send({ confirmSubdomain: "alpha-copy" })).status).toBe(204);
+    expect((await request(app).get(`/api/sites/${copyId}`).set(auth(a.token))).status).toBe(404);
+    expect(await prisma.siteVersion.count({ where: { siteId: copyId } })).toBe(0);
+  });
+});

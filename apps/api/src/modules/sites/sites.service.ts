@@ -2,7 +2,7 @@ import { buildInitialContent, normalizeContent, siteContentSchema, type LayoutDe
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
-import type { CreateSiteInput, SaveDraftInput } from "./sites.validation";
+import { subdomainSchema, type CreateSiteInput, type DuplicateSiteInput, type SaveDraftInput, type UpdateSiteInput } from "./sites.validation";
 
 const siteSummary = {
   id: true,
@@ -34,9 +34,7 @@ export async function createSite(auth: AuthContext, input: CreateSiteInput) {
   const business = await prisma.business.findUniqueOrThrow({ where: { id: auth.businessId }, select: { name: true } });
   const content = siteContentSchema.parse(buildInitialContent(definition, business.name));
 
-  // Checked up front for a clear message; the unique index still guards against races.
-  const taken = await prisma.site.findUnique({ where: { subdomain: input.subdomain }, select: { id: true } });
-  if (taken) throw new AppError(409, "SUBDOMAIN_TAKEN", `${input.subdomain}.siteryze.com is already taken. Try another web address.`);
+  await assertSubdomainFree(input.subdomain);
 
   return prisma.$transaction(async (tx) => {
     const site = await tx.site.create({
@@ -131,4 +129,72 @@ export async function publish(auth: AuthContext, siteId: string) {
     await tx.siteVersion.update({ where: { id: versionId }, data: { status: "PUBLISHED" } });
     return tx.site.update({ where: { id: siteId }, data: { publishedVersionId: versionId }, select: siteSummary });
   });
+}
+
+/* ---------- Site settings ---------- */
+
+/** Checked up front for a clear message; the unique index still guards against races. */
+async function assertSubdomainFree(subdomain: string, exceptSiteId?: string) {
+  const taken = await prisma.site.findUnique({ where: { subdomain }, select: { id: true } });
+  if (taken && taken.id !== exceptSiteId) {
+    throw new AppError(409, "SUBDOMAIN_TAKEN", `${subdomain}.siteryze.com is already taken. Try another web address.`);
+  }
+}
+
+/** Live "is this address free?" check for forms. Never reveals who owns a taken address. */
+export async function checkAddress(businessId: string, subdomain: string, siteId?: string) {
+  const parsed = subdomainSchema.safeParse(subdomain);
+  if (!parsed.success) return { available: false, message: parsed.error.issues[0]?.message ?? "Invalid address" };
+  if (siteId) await findOwnSite(businessId, siteId);
+  const taken = await prisma.site.findUnique({ where: { subdomain: parsed.data }, select: { id: true } });
+  if (taken && taken.id !== siteId) return { available: false, message: "Already taken. Try another." };
+  return { available: true, message: "Available" };
+}
+
+/** Rename and/or move to a new web address. The old address stops working at once. */
+export async function updateSite(auth: AuthContext, siteId: string, input: UpdateSiteInput) {
+  const site = await findOwnSite(auth.businessId, siteId);
+  if (input.subdomain && input.subdomain !== site.subdomain) await assertSubdomainFree(input.subdomain, siteId);
+  return prisma.site.update({
+    where: { id: siteId },
+    data: { ...(input.name ? { name: input.name } : {}), ...(input.subdomain ? { subdomain: input.subdomain } : {}) },
+    select: siteSummary,
+  });
+}
+
+/** Takes the site offline. Drafts, versions and enquiries are kept; publish again any time. */
+export async function unpublish(auth: AuthContext, siteId: string) {
+  const site = await findOwnSite(auth.businessId, siteId);
+  if (!site.publishedVersionId) throw badRequest("This site is not published", "NOT_PUBLISHED");
+  return prisma.site.update({ where: { id: siteId }, data: { publishedVersionId: null }, select: siteSummary });
+}
+
+/** A new draft-only site with the same pages and style. Enquiries and history are not copied. */
+export async function duplicateSite(auth: AuthContext, siteId: string, input: DuplicateSiteInput) {
+  const source = await findOwnSite(auth.businessId, siteId);
+  if (!source.draftVersionId) throw badRequest("This site has nothing to copy yet");
+  const draft = await prisma.siteVersion.findFirstOrThrow({ where: { id: source.draftVersionId, businessId: auth.businessId }, select: { content: true } });
+  const content = siteContentSchema.parse(normalizeContent(draft.content));
+  await assertSubdomainFree(input.subdomain);
+
+  return prisma.$transaction(async (tx) => {
+    const site = await tx.site.create({
+      data: {
+        businessId: auth.businessId,
+        name: input.name,
+        subdomain: input.subdomain,
+        layoutKey: source.layoutKey,
+        theme: source.theme as object,
+      },
+    });
+    const version = await tx.siteVersion.create({ data: { siteId: site.id, businessId: auth.businessId, content, createdById: auth.userId } });
+    return tx.site.update({ where: { id: site.id }, data: { draftVersionId: version.id }, select: siteSummary });
+  });
+}
+
+/** Permanently removes the site, its versions and its enquiries. Uploaded images are kept. */
+export async function deleteSite(auth: AuthContext, siteId: string, confirmSubdomain: string) {
+  const site = await findOwnSite(auth.businessId, siteId);
+  if (confirmSubdomain !== site.subdomain) throw badRequest("Type the site's web address exactly to confirm", "CONFIRMATION_MISMATCH");
+  await prisma.site.delete({ where: { id: siteId } });
 }
