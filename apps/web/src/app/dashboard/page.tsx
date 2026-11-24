@@ -1,11 +1,14 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { Eye, Globe, PenLine, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { NewSiteDialog } from "@/components/dashboard/NewSiteDialog";
+import { SiteThumb } from "@/components/dashboard/SiteThumb";
 import { LogoCard } from "@/components/LogoCard";
 import { AppShell } from "@/components/RequireAuth";
-import { api, errorMessage } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useAuth } from "@/store/auth";
 
 interface SiteSummary {
@@ -13,15 +16,10 @@ interface SiteSummary {
   name: string;
   subdomain: string;
   layoutKey: string;
+  theme: { primary: string; accent: string; corners: string };
+  draftVersionId: string | null;
   publishedVersionId: string | null;
   updatedAt: string;
-}
-interface LayoutSummary {
-  key: string;
-  name: string;
-  type: "B2B" | "B2C";
-  description: string;
-  pages: string[];
 }
 
 export default function DashboardPage() {
@@ -33,86 +31,99 @@ export default function DashboardPage() {
 }
 
 function Dashboard() {
-  const qc = useQueryClient();
+  const user = useAuth((s) => s.user);
   const sites = useQuery({ queryKey: ["sites"], queryFn: async () => (await api.get<SiteSummary[]>("/sites")).data });
-  const layouts = useQuery({ queryKey: ["layouts"], queryFn: async () => (await api.get<LayoutSummary[]>("/layouts")).data });
-  const [error, setError] = useState("");
-  const businessType = useAuth((s) => s.business?.type);
-  // Suggest the first layout that matches the business type (B2B or B2C).
-  const defaultLayout = (layouts.data?.find((l) => l.type === businessType) ?? layouts.data?.[0])?.key;
-
-  const create = useMutation({
-    mutationFn: (body: { name: string; subdomain: string; layoutKey: string }) => api.post("/sites", body),
-    onSuccess: () => {
-      setError("");
-      qc.invalidateQueries({ queryKey: ["sites"] });
-    },
-    onError: (err) => setError(errorMessage(err)),
-  });
-
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    create.mutate({ name: String(f.get("name")), subdomain: String(f.get("subdomain")), layoutKey: String(f.get("layoutKey")) });
-  }
+  const [creating, setCreating] = useState(false);
+  const firstName = user?.name.split(" ")[0];
 
   return (
     <div className="space-y-10">
-      <section>
-        <h1 className="mb-4 text-2xl font-semibold">Your sites</h1>
-        {sites.isLoading && <p className="text-sm text-gray-500">Loading…</p>}
-        {sites.data?.length === 0 && <p className="text-sm text-gray-500">No sites yet. Create one below.</p>}
-        <ul className="divide-y rounded-lg border bg-white">
-          {sites.data?.map((s) => (
-            <li key={s.id} className="flex items-center justify-between p-4">
-              <div>
-                <Link href={`/sites/${s.id}`} className="font-medium hover:underline">
-                  {s.name}
-                </Link>
-                <p className="text-sm text-gray-500">
-                  {s.subdomain}.siteryze.com · {s.layoutKey} · {s.publishedVersionId ? "Published" : "Draft only"}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Link href={`/preview/${s.id}`} className="btn-outline">
-                  Preview
-                </Link>
-                <Link href={`/sites/${s.id}`} className="btn">
-                  Edit
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <LogoCard />
-
-      <section className="rounded-lg border bg-white p-6">
-        <h2 className="mb-4 text-lg font-semibold">Create a site</h2>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="flex gap-3">
-            <input name="name" required placeholder="Site name" className="input" />
-            <input name="subdomain" required placeholder="subdomain (e.g. precision-pumps)" className="input" />
+      {/* Greeting */}
+      <section className="brand-gradient relative overflow-hidden rounded-3xl p-8 text-white shadow-glow sm:p-10">
+        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-2xl" />
+        <div className="absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-brand-900/30 blur-3xl" />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-white/80">Welcome back{firstName ? `, ${firstName}` : ""}</p>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">Let's build something people remember.</h1>
+            <p className="mt-2 max-w-lg text-white/85">Create a site from a layout, make it yours in the editor, and publish when it's ready.</p>
           </div>
-          <fieldset className="grid gap-3 sm:grid-cols-2">
-            {layouts.data?.map((l) => (
-              <label key={l.key} className="flex cursor-pointer gap-3 rounded border p-3 has-[:checked]:border-gray-900">
-                <input type="radio" name="layoutKey" value={l.key} required defaultChecked={l.key === defaultLayout} />
-                <span>
-                  <span className="font-medium">{l.name}</span> <span className="text-xs text-gray-500">{l.type}</span>
-                  <span className="block text-sm text-gray-600">{l.description}</span>
-                  <span className="block text-xs text-gray-500">Pages: {l.pages.join(", ")}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <button className="btn" disabled={create.isPending}>
-            {create.isPending ? "Creating…" : "Create site"}
+          <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-5 py-3 text-sm font-bold text-brand-700 shadow-lg transition hover:bg-brand-50 active:scale-[.98] sm:self-auto">
+            <Plus className="h-4 w-4" /> New website
           </button>
-        </form>
+        </div>
       </section>
+
+      {/* Sites */}
+      <section>
+        <div className="mb-4 flex items-end justify-between">
+          <div>
+            <h2 className="text-xl font-extrabold">Your websites</h2>
+            <p className="text-sm text-slate-500">{sites.data ? `${sites.data.length} site${sites.data.length === 1 ? "" : "s"}` : " "}</p>
+          </div>
+        </div>
+
+        {sites.isLoading && (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="card h-72 animate-pulse bg-slate-100" />
+            ))}
+          </div>
+        )}
+
+        {sites.data?.length === 0 && (
+          <div className="card flex flex-col items-center px-6 py-14 text-center">
+            <span className="brand-gradient flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-glow">
+              <Sparkles className="h-6 w-6" />
+            </span>
+            <h3 className="mt-4 text-lg font-extrabold">No websites yet</h3>
+            <p className="mt-1 max-w-sm text-sm text-slate-600">Start from a layout made for your industry. It takes less than a minute.</p>
+            <button className="btn mt-5" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" /> Create your first website
+            </button>
+          </div>
+        )}
+
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {sites.data?.map((s) => {
+            const live = Boolean(s.publishedVersionId);
+            const changed = live && s.publishedVersionId !== s.draftVersionId;
+            return (
+              <article key={s.id} className="card group flex flex-col p-4 transition hover:-translate-y-0.5 hover:shadow-glow">
+                <Link href={`/sites/${s.id}`} aria-label={`Edit ${s.name}`}>
+                  <SiteThumb theme={s.theme} title={s.name} />
+                </Link>
+                <div className="mt-4 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-bold">{s.name}</h3>
+                    <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                      <Globe className="h-3 w-3" /> {s.subdomain}.siteryze.com
+                    </p>
+                  </div>
+                  {live ? <span className={changed ? "badge-warn" : "badge-live"}>{changed ? "Unpublished edits" : "Live"}</span> : <span className="badge-draft">Draft</span>}
+                </div>
+                <p className="mt-1 text-xs text-slate-400">Edited {new Date(s.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p>
+                <div className="mt-4 flex gap-2">
+                  <Link href={`/sites/${s.id}`} className="btn flex-1 py-2">
+                    <PenLine className="h-4 w-4" /> Edit
+                  </Link>
+                  <Link href={`/preview/${s.id}`} className="btn-outline py-2" aria-label="Preview">
+                    <Eye className="h-4 w-4" />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Brand */}
+      <section>
+        <h2 className="mb-4 text-xl font-extrabold">Brand</h2>
+        <LogoCard />
+      </section>
+
+      {creating && <NewSiteDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }

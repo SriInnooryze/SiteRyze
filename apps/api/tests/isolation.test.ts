@@ -223,3 +223,20 @@ describe("version restore", () => {
     expect((await request(app).get(`/api/sites/${siteA}/versions/${oldest}`).set(auth(b.token))).status).toBe(404);
   });
 });
+
+describe("create site", () => {
+  it("explains when a web address is already taken", async () => {
+    const res = await request(app)
+      .post("/api/sites")
+      .set(auth(b.token))
+      .send({ name: "Copycat", subdomain: "alpha-pumps", layoutKey: "fitness-studio" });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("SUBDOMAIN_TAKEN");
+    expect(res.body.error.message).toContain("alpha-pumps.siteryze.com");
+  });
+
+  it("returns the theme with each site for dashboard previews", async () => {
+    const res = await request(app).get("/api/sites").set(auth(a.token));
+    expect(res.body[0].theme.primary).toMatch(/^#/);
+  });
+});

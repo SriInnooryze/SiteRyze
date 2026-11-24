@@ -1,6 +1,6 @@
 "use client";
 
-import { ENQUIRY_FIELDS, SECTION_LABELS, type Page, type Section } from "@siteryze/shared";
+import { ENQUIRY_FIELDS, type Page, type Section } from "@siteryze/shared";
 import { ImagePicker } from "./ImagePicker";
 import { ListEditor, TextArea, TextInput } from "./fields";
 
@@ -18,11 +18,12 @@ export function SectionForm({ section, onChange }: { section: Section; onChange:
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">{SECTION_LABELS[section.type]}</h3>
-        {section.content.placeholder && <span className="rounded bg-amber-100 px-2 text-xs text-amber-800">hidden until edited</span>}
-      </div>
+    <div className="space-y-5">
+      {section.content.placeholder && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          This section is hidden on your live site until you edit it. Starter text is only a guide: replace it with your real details.
+        </p>
+      )}
       {renderFields()}
     </div>
   );
@@ -141,12 +142,19 @@ export function SectionForm({ section, onChange }: { section: Section; onChange:
 /** Page title and search-engine settings, shown when no section is selected. */
 export function PageSettings({ page, onChange }: { page: Page; onChange: (next: Page) => void }) {
   return (
-    <div className="space-y-4">
-      <h3 className="font-semibold">Page: {page.title}</h3>
+    <div className="space-y-5">
       <TextInput label="Menu title" value={page.title} max={60} onChange={(title) => onChange({ ...page, title })} />
-      <TextInput label="Search title (SEO)" value={page.seo.title} max={70} hint="Shown in Google results and the browser tab." onChange={(title) => onChange({ ...page, seo: { ...page.seo, title } })} />
-      <TextArea label="Search description (SEO)" value={page.seo.description} max={160} onChange={(description) => onChange({ ...page, seo: { ...page.seo, description } })} />
-      <p className="text-xs text-gray-500">Click a section in the preview, or in the list, to edit it.</p>
+      <div className="rounded-2xl border border-slate-200 p-4">
+        <p className="label mb-3">How this page looks on Google</p>
+        <div className="mb-4 rounded-xl bg-slate-50 p-3">
+          <p className="truncate text-sm font-medium text-[#1a0dab]">{page.seo.title || page.title}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{page.seo.description || "Add a short description so people know what this page is about."}</p>
+        </div>
+        <div className="space-y-4">
+          <TextInput label="Search title" value={page.seo.title} max={70} onChange={(title) => onChange({ ...page, seo: { ...page.seo, title } })} />
+          <TextArea label="Search description" value={page.seo.description} max={160} onChange={(description) => onChange({ ...page, seo: { ...page.seo, description } })} />
+        </div>
+      </div>
     </div>
   );
 }

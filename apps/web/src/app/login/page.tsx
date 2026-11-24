@@ -1,8 +1,10 @@
 "use client";
 
+import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth, type Session } from "@/store/auth";
 
@@ -29,22 +31,33 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto mt-24 max-w-sm rounded-lg border bg-white p-8">
-      <h1 className="mb-6 text-xl font-semibold">Log in to SiteRyze</h1>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to edit and publish your website."
+      footer={
+        <>
+          New to SiteRyze?{" "}
+          <Link href="/register" className="font-semibold text-brand-700 hover:underline">
+            Create an account
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={onSubmit} className="space-y-4">
-        <input name="email" type="email" required placeholder="Email" className="input" autoComplete="email" />
-        <input name="password" type="password" required placeholder="Password" className="input" autoComplete="current-password" />
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button className="btn w-full" disabled={busy}>
+        <label className="block space-y-1.5">
+          <span className="label">Work email</span>
+          <input name="email" type="email" required className="input" autoComplete="email" placeholder="you@company.com" />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="label">Password</span>
+          <input name="password" type="password" required className="input" autoComplete="current-password" />
+        </label>
+        <FormError message={error} />
+        <button className="btn w-full py-3" disabled={busy}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
-      <p className="mt-4 text-sm text-gray-600">
-        New here?{" "}
-        <Link href="/register" className="underline">
-          Create an account
-        </Link>
-      </p>
-    </main>
+    </AuthLayout>
   );
 }

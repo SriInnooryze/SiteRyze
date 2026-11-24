@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  SECTION_LABELS,
   SECTION_TYPES,
   moveItem,
   newSection,
@@ -14,16 +13,20 @@ import {
   type Theme,
 } from "@siteryze/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Rocket, Save, Smartphone, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageSettings, SectionForm } from "@/components/editor/SectionForm";
 import { ThemePanel } from "@/components/editor/ThemePanel";
 import { VersionsPanel } from "@/components/editor/VersionsPanel";
 import { IconButton } from "@/components/editor/fields";
-import { RequireAuth } from "@/components/RequireAuth";
+import { ScaledFrame } from "@/components/editor/ScaledFrame";
+import { FullPageSpinner, RequireAuth } from "@/components/RequireAuth";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
+import { confirmDialog, toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
+import { SECTION_META } from "@/lib/sectionMeta";
 import type { SiteDetail } from "@/lib/types";
 
 export default function EditorPage() {
@@ -34,10 +37,11 @@ export default function EditorPage() {
   );
 }
 
+type Tab = "sections" | "style" | "history";
+
 /**
- * Stage 3 editor. The whole site is edited in memory as JSON; "Save draft" sends it
- * to the API, which validates it and stores a new version. Nothing here is public
- * until "Publish".
+ * Stage 3 editor. The whole site is edited in memory as JSON; "Save" sends it to
+ * the API, which validates it and stores a new version. Nothing is public until "Publish".
  */
 function Editor() {
   const { id } = useParams<{ id: string }>();
@@ -51,8 +55,9 @@ function Editor() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<"" | "saving" | "publishing">("");
   const [problems, setProblems] = useState<string[]>([]);
-  const [mobile, setMobile] = useState(false);
-  const [newType, setNewType] = useState<SectionType>("services");
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [tab, setTab] = useState<Tab>("sections");
+  const [adding, setAdding] = useState(false);
 
   // Load the saved draft into the editor once.
   useEffect(() => {
@@ -62,7 +67,7 @@ function Editor() {
     }
   }, [detail.data, content]);
 
-  // Warn before leaving with unsaved changes.
+  // Warn before closing the tab with unsaved changes.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -72,9 +77,52 @@ function Editor() {
 
   const allSectionIds = useMemo(() => content?.pages.flatMap((p) => p.sections.map((s) => s.id)) ?? [], [content]);
 
-  if (detail.isLoading || (detail.data?.draft && !content)) return <p className="p-8 text-sm text-gray-500">Loading editor…</p>;
-  if (detail.error) return <p className="p-8 text-sm text-red-600">{errorMessage(detail.error)}</p>;
-  if (!detail.data || !content || !theme) return <p className="p-8 text-sm text-gray-500">This site has no draft yet.</p>;
+  /** Validates in the browser first, with the same Zod schema the API uses. */
+  const save = useCallback(async (): Promise<boolean> => {
+    if (!content || !theme) return false;
+    const toSave = cleaned(content);
+    const checked = siteContentSchema.safeParse(toSave);
+    const themeChecked = themeSchema.safeParse(theme);
+    if (!checked.success || !themeChecked.success) {
+      const issues = [...(checked.error?.issues ?? []), ...(themeChecked.error?.issues ?? [])];
+      setProblems(issues.slice(0, 5).map((i) => describeIssue(toSave, i.path, i.message)));
+      toast.error("Some fields need fixing before you can save");
+      return false;
+    }
+    setBusy("saving");
+    try {
+      await api.put(`/sites/${id}/draft`, { content: toSave, theme });
+      setContent(toSave);
+      setDirty(false);
+      setProblems([]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ["site", id] }), qc.invalidateQueries({ queryKey: ["versions", id] })]);
+      toast.success("Draft saved");
+      return true;
+    } catch (err) {
+      toast.error(errorMessage(err));
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }, [content, theme, id, qc]);
+
+  // Ctrl/Cmd + S saves.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  if (detail.isLoading || (detail.data?.draft && !content)) return <FullPageSpinner label="Opening the editor…" />;
+  if (detail.error) return <p className="p-8 text-sm text-rose-600">{errorMessage(detail.error)}</p>;
+  if (!detail.data || !content || !theme) return <p className="p-8 text-sm text-slate-500">This site has no draft yet.</p>;
 
   const { site, logoMediaId } = detail.data;
   const page = content.pages.find((p) => p.slug === slug) ?? content.pages[0];
@@ -85,64 +133,27 @@ function Editor() {
   function change(next: SiteContent) {
     setContent(next);
     setDirty(true);
-    setProblems([]);
   }
+  const updatePage = (next: Page) => change({ ...content!, pages: content!.pages.map((p, i) => (i === pageIndex ? next : p)) });
+  const updateSections = (sections: Section[]) => updatePage({ ...page, sections });
 
-  function updatePage(next: Page) {
-    change({ ...content!, pages: content!.pages.map((p, i) => (i === pageIndex ? next : p)) });
-  }
-
-  function updateSections(sections: Section[]) {
-    updatePage({ ...page, sections });
-  }
-
-  function addSection() {
-    const section = newSection(newType, allSectionIds);
+  function addSection(type: SectionType) {
+    const section = newSection(type, allSectionIds);
     updateSections([...page.sections, section]);
     setSelectedId(section.id);
+    setAdding(false);
   }
 
-  function removeSection(sectionId: string) {
-    if (!window.confirm("Remove this section? You can get it back from Version history until you save over it.")) return;
+  async function removeSection(sectionId: string) {
+    const ok = await confirmDialog({
+      title: "Remove this section?",
+      message: "You can bring it back from History until you save over it.",
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (!ok) return;
     updateSections(page.sections.filter((s) => s.id !== sectionId));
     if (selectedId === sectionId) setSelectedId(null);
-  }
-
-  /** Drops half-finished gallery rows (no image chosen) before saving. */
-  function cleaned(c: SiteContent): SiteContent {
-    return {
-      pages: c.pages.map((p) => ({
-        ...p,
-        sections: p.sections.map((s) =>
-          s.type === "gallery" ? { ...s, content: { ...s.content, images: s.content.images.filter((img) => img.imageId) } } : s,
-        ),
-      })),
-    };
-  }
-
-  /** Validates in the browser first, with the same Zod schema the API uses. */
-  async function save(): Promise<boolean> {
-    const toSave = cleaned(content!);
-    const checked = siteContentSchema.safeParse(toSave);
-    const themeChecked = themeSchema.safeParse(theme);
-    if (!checked.success || !themeChecked.success) {
-      const issues = [...(checked.error?.issues ?? []), ...(themeChecked.error?.issues ?? [])];
-      setProblems(issues.slice(0, 5).map((i) => describeIssue(toSave, i.path, i.message)));
-      return false;
-    }
-    setBusy("saving");
-    try {
-      await api.put(`/sites/${id}/draft`, { content: toSave, theme });
-      setContent(toSave);
-      setDirty(false);
-      await Promise.all([qc.invalidateQueries({ queryKey: ["site", id] }), qc.invalidateQueries({ queryKey: ["versions", id] })]);
-      return true;
-    } catch (err) {
-      setProblems([errorMessage(err)]);
-      return false;
-    } finally {
-      setBusy("");
-    }
   }
 
   async function publish() {
@@ -150,178 +161,339 @@ function Editor() {
     setBusy("publishing");
     try {
       await api.post(`/sites/${id}/publish`);
-      await Promise.all([qc.invalidateQueries({ queryKey: ["site", id] }), qc.invalidateQueries({ queryKey: ["versions", id] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ["site", id] }), qc.invalidateQueries({ queryKey: ["versions", id] }), qc.invalidateQueries({ queryKey: ["sites"] })]);
+      toast.success("Published! Your changes are live.");
     } catch (err) {
-      setProblems([errorMessage(err)]);
+      toast.error(errorMessage(err));
     } finally {
       setBusy("");
     }
   }
 
-  function restore(restored: SiteContent) {
-    if (dirty && !window.confirm("Discard your unsaved changes and load this version?")) return;
+  async function restore(restored: SiteContent) {
+    if (dirty && !(await confirmDialog({ title: "Discard unsaved changes?", message: "Loading this version replaces what you have not saved yet.", confirmLabel: "Load version", danger: true }))) return;
     setContent(restored);
     setDirty(true);
     setSelectedId(null);
     if (!restored.pages.some((p) => p.slug === slug)) setSlug("/");
+    toast.info("Version loaded. Save to keep it.");
   }
 
+  function goToPage(s: string) {
+    setSlug(s);
+    setSelectedId(null);
+  }
+
+  const status = dirty
+    ? { label: "Unsaved changes", cls: "badge-warn" }
+    : isLive
+      ? { label: "Live", cls: "badge-live" }
+      : site.publishedVersionId
+        ? { label: "Saved, not published", cls: "badge-brand" }
+        : { label: "Draft", cls: "badge-draft" };
+
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col bg-slate-100">
       {/* Top bar */}
-      <header className="flex flex-wrap items-center gap-3 border-b bg-white px-4 py-2 text-sm">
-        <Link href="/dashboard" className="underline">
-          ← Sites
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 sm:px-4">
+        <Link href="/dashboard" className="btn-ghost" aria-label="Back to websites">
+          <ArrowLeft className="h-4 w-4" />
         </Link>
-        <span className="font-semibold">{site.name}</span>
-        <span className="text-gray-500">{site.subdomain}.siteryze.com</span>
-        <span className={`rounded px-2 ${dirty ? "bg-amber-100 text-amber-800" : isLive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"}`}>
-          {dirty ? "Unsaved changes" : isLive ? "Live" : "Saved draft (not live)"}
-        </span>
-        <div className="ml-auto flex gap-2">
-          <button className="btn-outline py-1" onClick={() => setMobile((m) => !m)}>
-            {mobile ? "Desktop" : "Mobile"} view
+        <div className="min-w-0">
+          <p className="truncate font-display text-sm font-extrabold">{site.name}</p>
+          <p className="truncate text-xs text-slate-500">{site.subdomain}.siteryze.com</p>
+        </div>
+        <span className={`${status.cls} hidden sm:inline-flex`}>{status.label}</span>
+
+        <div className="mx-auto hidden rounded-xl bg-slate-100 p-1 md:flex">
+          {(
+            [
+              ["desktop", Monitor, "Desktop"],
+              ["mobile", Smartphone, "Mobile"],
+            ] as const
+          ).map(([d, Icon, label]) => (
+            <button
+              key={d}
+              onClick={() => setDevice(d)}
+              aria-pressed={device === d}
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${device === d ? "bg-white text-ink shadow-sm" : "text-slate-500 hover:text-ink"}`}
+            >
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <Link href={`/preview/${site.id}`} className="btn-ghost hidden lg:inline-flex" title="Full-screen preview">
+            <Eye className="h-4 w-4" />
+          </Link>
+          <button className="btn-outline py-2" disabled={!dirty || busy !== ""} onClick={save} title="Save draft (Ctrl+S)">
+            {busy === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            <span className="hidden sm:inline">Save</span>
           </button>
-          <button className="btn-outline py-1" disabled={!dirty || busy !== ""} onClick={save}>
-            {busy === "saving" ? "Saving…" : "Save draft"}
-          </button>
-          <button className="btn py-1" disabled={isLive || busy !== ""} onClick={publish}>
-            {busy === "publishing" ? "Publishing…" : dirty ? "Save & publish" : "Publish"}
+          <button className="btn py-2" disabled={isLive || busy !== ""} onClick={publish}>
+            {busy === "publishing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
+            {dirty ? "Save & publish" : "Publish"}
           </button>
         </div>
       </header>
+
       {problems.length > 0 && (
-        <div className="border-b bg-red-50 px-4 py-2 text-sm text-red-700">
-          <strong>Can't save yet:</strong>
-          <ul className="list-disc pl-5">
-            {problems.map((p, i) => (
-              <li key={i}>{p}</li>
-            ))}
-          </ul>
+        <div className="flex items-start gap-3 border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex-1">
+            <strong>Fix these to save:</strong>
+            <ul className="mt-0.5 list-disc pl-5">
+              {problems.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          </div>
+          <button aria-label="Dismiss" onClick={() => setProblems([])}>
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[260px_1fr_340px]">
-        {/* Left: pages, sections, theme, history */}
-        <aside className="space-y-5 overflow-y-auto border-r bg-white p-3">
-          <Panel title="Page">
-            <select
-              className="input py-1"
-              value={page.slug}
-              onChange={(e) => {
-                setSlug(e.target.value);
-                setSelectedId(null);
-              }}
-            >
-              {content.pages.map((p) => (
-                <option key={p.slug} value={p.slug}>
-                  {p.title} ({p.slug})
-                </option>
-              ))}
-            </select>
-          </Panel>
-
-          <Panel title="Sections">
-            <ul className="space-y-1">
-              {page.sections.map((s, i) => (
-                <li key={s.id} className={`rounded border p-1.5 text-sm ${s.id === selectedId ? "border-blue-500 bg-blue-50" : ""}`}>
-                  <button className="block w-full text-left" onClick={() => setSelectedId(s.id)}>
-                    {SECTION_LABELS[s.type].split(" (")[0]}
-                    {s.content.placeholder && <span className="ml-1 text-xs text-amber-700">· needs info</span>}
-                  </button>
-                  <div className="mt-1 flex gap-1 text-xs">
-                    <IconButton label="Move up" disabled={i === 0} onClick={() => updateSections(moveItem(page.sections, i, -1))}>
-                      ↑
-                    </IconButton>
-                    <IconButton label="Move down" disabled={i === page.sections.length - 1} onClick={() => updateSections(moveItem(page.sections, i, 1))}>
-                      ↓
-                    </IconButton>
-                    <IconButton label="Remove section" onClick={() => removeSection(s.id)}>
-                      Remove
-                    </IconButton>
-                  </div>
-                </li>
-              ))}
-              {page.sections.length === 0 && <li className="text-xs text-gray-500">This page has no sections.</li>}
-            </ul>
-            <div className="mt-2 flex gap-1">
-              <select className="input py-1 text-xs" value={newType} onChange={(e) => setNewType(e.target.value as SectionType)}>
-                {SECTION_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {SECTION_LABELS[t]}
-                  </option>
-                ))}
-              </select>
-              <button className="btn px-2 py-1" disabled={page.sections.length >= 30} onClick={addSection}>
-                Add
+      <div className="grid min-h-0 flex-1 grid-cols-[288px_1fr_360px]">
+        {/* Left sidebar */}
+        <aside className="flex min-h-0 flex-col border-r border-slate-200 bg-white">
+          <nav className="grid grid-cols-3 gap-1 border-b border-slate-100 p-2" aria-label="Editor panels">
+            {(
+              [
+                ["sections", Layers, "Sections"],
+                ["style", Palette, "Style"],
+                ["history", History, "History"],
+              ] as const
+            ).map(([t, Icon, label]) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                aria-pressed={tab === t}
+                className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition ${tab === t ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-50 hover:text-ink"}`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
               </button>
-            </div>
-          </Panel>
+            ))}
+          </nav>
 
-          <Panel title="Colours and style">
-            <ThemePanel
-              theme={theme}
-              onChange={(t) => {
-                setTheme(t);
-                setDirty(true);
-              }}
-            />
-          </Panel>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            {tab === "sections" && (
+              <div className="space-y-5">
+                <div>
+                  <p className="label mb-2">Pages</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {content.pages.map((p) => (
+                      <button
+                        key={p.slug}
+                        onClick={() => goToPage(p.slug)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${p.slug === page.slug ? "bg-ink text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                      >
+                        {p.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-          <Panel title="Version history">
-            <VersionsPanel siteId={site.id} draftVersionId={site.draftVersionId} publishedVersionId={site.publishedVersionId} onRestore={restore} />
-          </Panel>
+                <div>
+                  <p className="label mb-2">Sections on “{page.title}”</p>
+                  <ul className="space-y-1.5">
+                    {page.sections.map((s, i) => {
+                      const meta = SECTION_META[s.type];
+                      const Icon = meta.icon;
+                      const active = s.id === selectedId;
+                      return (
+                        <li
+                          key={s.id}
+                          onClick={() => setSelectedId(s.id)}
+                          className={`group flex cursor-pointer items-center gap-2.5 rounded-xl border p-2 transition ${active ? "border-brand-400 bg-brand-50 shadow-sm" : "border-slate-200 bg-white hover:border-brand-200"}`}
+                        >
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta.tint}`}>
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold">{sectionTitle(s) || meta.name}</span>
+                            <span className="flex items-center gap-1 text-[11px] text-slate-500">
+                              {meta.name}
+                              {s.content.placeholder && (
+                                <>
+                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> needs info
+                                </>
+                              )}
+                            </span>
+                          </span>
+                          <span className="flex opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                            <IconButton label="Move up" disabled={i === 0} onClick={() => updateSections(moveItem(page.sections, i, -1))}>
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </IconButton>
+                            <IconButton label="Move down" disabled={i === page.sections.length - 1} onClick={() => updateSections(moveItem(page.sections, i, 1))}>
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </IconButton>
+                            <IconButton label="Remove section" danger onClick={() => void removeSection(s.id)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </IconButton>
+                          </span>
+                        </li>
+                      );
+                    })}
+                    {page.sections.length === 0 && <li className="rounded-xl border border-dashed p-4 text-center text-xs text-slate-500">This page is empty. Add your first section.</li>}
+                  </ul>
+
+                  {adding ? (
+                    <div className="mt-3 animate-pop-in space-y-1.5 rounded-2xl border border-brand-200 bg-brand-50/50 p-2">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="label">Add a section</span>
+                        <button className="text-slate-400 hover:text-ink" aria-label="Close" onClick={() => setAdding(false)}>
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      {SECTION_TYPES.map((t) => {
+                        const meta = SECTION_META[t];
+                        const Icon = meta.icon;
+                        return (
+                          <button key={t} onClick={() => addSection(t)} className="flex w-full items-center gap-2.5 rounded-xl bg-white p-2 text-left shadow-sm transition hover:ring-2 hover:ring-brand-300">
+                            <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${meta.tint}`}>
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <span>
+                              <span className="block text-sm font-semibold">{meta.name}</span>
+                              <span className="block text-[11px] text-slate-500">{meta.help}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <button
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 py-2.5 text-sm font-semibold text-slate-500 transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-40"
+                      disabled={page.sections.length >= 30}
+                      onClick={() => setAdding(true)}
+                    >
+                      <Plus className="h-4 w-4" /> Add section
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === "style" && (
+              <ThemePanel
+                theme={theme}
+                onChange={(t) => {
+                  setTheme(t);
+                  setDirty(true);
+                }}
+              />
+            )}
+
+            {tab === "history" && <VersionsPanel siteId={site.id} draftVersionId={site.draftVersionId} publishedVersionId={site.publishedVersionId} onRestore={(c) => void restore(c)} />}
+          </div>
+
+          <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-400">
+            Tip: press <kbd className="rounded border bg-slate-50 px-1">Ctrl</kbd> + <kbd className="rounded border bg-slate-50 px-1">S</kbd> to save
+          </p>
         </aside>
 
-        {/* Middle: live preview of the unsaved draft */}
-        <main className="overflow-y-auto bg-gray-200 p-4">
-          <div className={`mx-auto bg-white shadow ${mobile ? "w-[390px]" : "w-full"}`}>
-            <SiteRenderer
-              siteName={site.name}
-              logoMediaId={logoMediaId}
-              theme={theme}
-              pages={content.pages}
-              currentSlug={page.slug}
-              onNavigate={(s) => {
-                setSlug(s);
-                setSelectedId(null);
-              }}
-              mode="preview"
-              selectedSectionId={selectedId}
-              onSelectSection={setSelectedId}
-            />
-          </div>
+        {/* Canvas: live preview of the unsaved draft */}
+        <main className="min-h-0 overflow-y-auto bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] bg-[length:18px_18px] p-6">
+          {device === "mobile" ? (
+            <div className="mx-auto w-[400px] rounded-[2.5rem] border-[10px] border-ink bg-ink shadow-2xl">
+              <div className="mx-auto mb-1 h-5 w-28 rounded-b-2xl bg-ink" />
+              <div className="h-[720px] overflow-y-auto rounded-[1.75rem] bg-white">{renderSite()}</div>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200">
+              <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
+                <span className="mx-auto rounded-md bg-white px-3 py-0.5 text-[11px] text-slate-500 ring-1 ring-slate-200">
+                  {site.subdomain}.siteryze.com{page.slug === "/" ? "" : page.slug}
+                </span>
+              </div>
+              <ScaledFrame width={1200}>{renderSite()}</ScaledFrame>
+            </div>
+          )}
         </main>
 
-        {/* Right: form for the selected section, or page settings */}
-        <aside className="overflow-y-auto border-l bg-white p-4">
+        {/* Inspector */}
+        <aside className="flex min-h-0 flex-col border-l border-slate-200 bg-white">
           {selected ? (
             <>
-              <button className="mb-3 text-xs text-gray-500 underline" onClick={() => setSelectedId(null)}>
-                ← Page settings
-              </button>
-              <SectionForm
-                key={selected.id}
-                section={selected}
-                onChange={(next) => updateSections(page.sections.map((s) => (s.id === next.id ? next : s)))}
-              />
+              <div className="flex items-center gap-3 border-b border-slate-100 p-4">
+                {(() => {
+                  const meta = SECTION_META[selected.type];
+                  const Icon = meta.icon;
+                  return (
+                    <>
+                      <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${meta.tint}`}>
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="flex-1">
+                        <p className="font-display font-extrabold">{meta.name}</p>
+                        <p className="text-xs text-slate-500">{meta.help}</p>
+                      </div>
+                    </>
+                  );
+                })()}
+                <button className="btn-ghost" aria-label="Close section" onClick={() => setSelectedId(null)}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <SectionForm key={selected.id} section={selected} onChange={(next) => updateSections(page.sections.map((s) => (s.id === next.id ? next : s)))} />
+              </div>
             </>
           ) : (
-            <PageSettings page={page} onChange={updatePage} />
+            <>
+              <div className="border-b border-slate-100 p-4">
+                <p className="font-display font-extrabold">Page settings</p>
+                <p className="text-xs text-slate-500">Click any section in the preview to edit it.</p>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <PageSettings page={page} onChange={updatePage} />
+              </div>
+            </>
           )}
         </aside>
       </div>
     </div>
   );
+
+  function renderSite() {
+    return (
+      <SiteRenderer
+        siteName={site.name}
+        logoMediaId={logoMediaId}
+        theme={theme!}
+        pages={content!.pages}
+        currentSlug={page.slug}
+        onNavigate={goToPage}
+        mode="preview"
+        selectedSectionId={selectedId}
+        onSelectSection={(sid) => {
+          setSelectedId(sid);
+          setTab("sections");
+        }}
+      />
+    );
+  }
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</h2>
-      {children}
-    </section>
-  );
+/** A short title for the section list, taken from its own heading. */
+function sectionTitle(s: Section): string {
+  return s.type === "hero" ? s.content.title : s.content.heading;
+}
+
+/** Drops half-finished gallery rows (no image chosen) before saving. */
+function cleaned(c: SiteContent): SiteContent {
+  return {
+    pages: c.pages.map((p) => ({
+      ...p,
+      sections: p.sections.map((s) => (s.type === "gallery" ? { ...s, content: { ...s.content, images: s.content.images.filter((img) => img.imageId) } } : s)),
+    })),
+  };
 }
 
 /** Turns a Zod path like pages.0.sections.2.content.title into "Home › section 3 › title". */
@@ -330,7 +502,10 @@ function describeIssue(content: SiteContent, path: PropertyKey[], message: strin
   if (root !== "pages" || typeof pageIdx !== "number") return message;
   const p = content.pages[pageIdx];
   const parts = [p?.title ?? `page ${pageIdx + 1}`];
-  if (typeof sectionIdx === "number") parts.push(`section ${sectionIdx + 1}`);
+  if (typeof sectionIdx === "number") {
+    const s = p?.sections[sectionIdx];
+    parts.push(s ? SECTION_META[s.type].name : `section ${sectionIdx + 1}`);
+  }
   const field = rest.filter((x) => typeof x === "string").join(".");
   if (field) parts.push(field);
   return `${parts.join(" › ")}: ${message}`;

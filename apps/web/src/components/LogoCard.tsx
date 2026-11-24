@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { CloudDownload, ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
+import { useRef } from "react";
+import { confirmDialog, toast } from "@/components/ui/feedback";
 import { api, errorMessage, mediaUrl } from "@/lib/api";
 import type { BusinessInfo } from "@/lib/types";
 
@@ -9,15 +11,14 @@ import type { BusinessInfo } from "@/lib/types";
 export function LogoCard() {
   const qc = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState("");
   const business = useQuery({ queryKey: ["business"], queryFn: async () => (await api.get<BusinessInfo>("/business")).data });
 
-  const done = (data: BusinessInfo) => {
-    setError("");
+  const done = (message: string) => (data: BusinessInfo) => {
     qc.setQueryData(["business"], data);
     qc.invalidateQueries({ queryKey: ["site"] });
+    toast.success(message);
   };
-  const fail = (err: unknown) => setError(errorMessage(err));
+  const fail = (err: unknown) => toast.error(errorMessage(err));
 
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -26,29 +27,33 @@ export function LogoCard() {
       const media = await api.post<{ id: string }>("/media", form);
       return (await api.put<BusinessInfo>("/business/logo", { mediaId: media.data.id })).data;
     },
-    onSuccess: done,
+    onSuccess: done("Logo updated on all your sites"),
     onError: fail,
   });
-  const remove = useMutation({ mutationFn: async () => (await api.delete<BusinessInfo>("/business/logo")).data, onSuccess: done, onError: fail });
-  const importCrm = useMutation({ mutationFn: async () => (await api.post<BusinessInfo>("/business/logo/import-crm")).data, onSuccess: done, onError: fail });
+  const remove = useMutation({ mutationFn: async () => (await api.delete<BusinessInfo>("/business/logo")).data, onSuccess: done("Logo removed"), onError: fail });
+  const importCrm = useMutation({ mutationFn: async () => (await api.post<BusinessInfo>("/business/logo/import-crm")).data, onSuccess: done("Logo imported from LeadRyze"), onError: fail });
 
   const b = business.data;
   const busy = upload.isPending || remove.isPending || importCrm.isPending;
 
   return (
-    <section className="rounded-lg border bg-white p-6">
-      <h2 className="mb-1 text-lg font-semibold">Logo</h2>
-      <p className="mb-4 text-sm text-gray-600">Shown in the header of every page. JPG, PNG or WebP, up to 5 MB.</p>
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex h-20 w-40 items-center justify-center rounded border border-dashed bg-gray-50">
-          {b?.logoMediaId ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={mediaUrl(b.logoMediaId)} alt="Current logo" className="max-h-16 max-w-36 object-contain" />
-          ) : (
-            <span className="text-xs text-gray-400">No logo yet</span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div className="card flex flex-col gap-6 p-6 sm:flex-row sm:items-center">
+      <div className="flex h-28 w-full shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-[repeating-conic-gradient(#f8fafc_0_25%,#fff_0_50%)] bg-[length:16px_16px] sm:w-48">
+        {upload.isPending ? (
+          <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
+        ) : b?.logoMediaId ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={mediaUrl(b.logoMediaId)} alt="Current logo" className="max-h-20 max-w-40 object-contain" />
+        ) : (
+          <span className="flex flex-col items-center gap-1 text-xs text-slate-400">
+            <ImageIcon className="h-6 w-6" /> No logo yet
+          </span>
+        )}
+      </div>
+      <div className="flex-1">
+        <h3 className="font-bold">Logo</h3>
+        <p className="mt-1 text-sm text-slate-600">Appears in the header of every page on all your sites. JPG, PNG or WebP, up to 5 MB.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
           <input
             ref={fileInput}
             type="file"
@@ -60,26 +65,31 @@ export function LogoCard() {
               e.target.value = "";
             }}
           />
-          <button className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>
-            {upload.isPending ? "Uploading…" : b?.logoMediaId ? "Replace logo" : "Upload logo"}
+          <button className="btn py-2" disabled={busy} onClick={() => fileInput.current?.click()}>
+            <Upload className="h-4 w-4" /> {b?.logoMediaId ? "Replace logo" : "Upload logo"}
           </button>
           <button
-            className="btn-outline"
+            className="btn-outline py-2"
             disabled={busy || !b?.crmLinked}
-            title={b?.crmLinked ? "" : "Link this business to LeadRyze first"}
+            title={b?.crmLinked ? "Copy the logo from LeadRyze Settings → Branding" : "Link this business to LeadRyze first"}
             onClick={() => importCrm.mutate()}
           >
-            {importCrm.isPending ? "Importing…" : "Import from LeadRyze CRM"}
+            {importCrm.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />} Import from LeadRyze
           </button>
           {b?.logoMediaId && (
-            <button className="btn-outline" disabled={busy} onClick={() => remove.mutate()}>
-              Remove
+            <button
+              className="btn-ghost"
+              disabled={busy}
+              onClick={async () => {
+                if (await confirmDialog({ title: "Remove your logo?", message: "Your sites will show the business name instead.", confirmLabel: "Remove", danger: true })) remove.mutate();
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Remove
             </button>
           )}
         </div>
+        {b && !b.crmLinked && <p className="mt-3 text-xs text-slate-500">LeadRyze import unlocks once this business is linked to a LeadRyze account.</p>}
       </div>
-      {b && !b.crmLinked && <p className="mt-3 text-xs text-gray-500">LeadRyze import becomes available once this business is linked to a LeadRyze account.</p>}
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-    </section>
+    </div>
   );
 }

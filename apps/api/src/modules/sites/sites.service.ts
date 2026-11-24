@@ -1,5 +1,5 @@
 import { buildInitialContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
-import { badRequest, notFound } from "../../lib/errors";
+import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
 import type { CreateSiteInput, SaveDraftInput } from "./sites.validation";
@@ -9,6 +9,7 @@ const siteSummary = {
   name: true,
   subdomain: true,
   layoutKey: true,
+  theme: true,
   draftVersionId: true,
   publishedVersionId: true,
   updatedAt: true,
@@ -32,6 +33,10 @@ export async function createSite(auth: AuthContext, input: CreateSiteInput) {
 
   const business = await prisma.business.findUniqueOrThrow({ where: { id: auth.businessId }, select: { name: true } });
   const content = siteContentSchema.parse(buildInitialContent(definition, business.name));
+
+  // Checked up front for a clear message; the unique index still guards against races.
+  const taken = await prisma.site.findUnique({ where: { subdomain: input.subdomain }, select: { id: true } });
+  if (taken) throw new AppError(409, "SUBDOMAIN_TAKEN", `${input.subdomain}.siteryze.com is already taken. Try another web address.`);
 
   return prisma.$transaction(async (tx) => {
     const site = await tx.site.create({
