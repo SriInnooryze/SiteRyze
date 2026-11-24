@@ -48,7 +48,10 @@ npm run db:migrate    # create tables
 npm run db:seed       # load the layouts
 ```
 
-Then open http://localhost:3000, create an account, create a site, and click Preview.
+Then open http://localhost:3000, create an account, create a site, edit it and publish.
+The published site is live at http://YOUR-SUBDOMAIN.localhost:3000 (browsers send any
+`*.localhost` address to your own machine, so no setup is needed). It also works at
+http://localhost:3000/s/YOUR-SUBDOMAIN.
 
 ## Tests
 
@@ -85,6 +88,14 @@ and that fake image files are rejected.
   `Business.crmTenantId` set and `LEADRYZE_API_URL` / `LEADRYZE_API_KEY` in `.env`;
   without them it returns 400 / 501.
 
+- **Live site.** `apps/web/src/proxy.ts` sends `name.localhost:3000` (later
+  `name.siteryze.com`) to `app/s/[subdomain]/[[...slug]]`, a server-rendered page that
+  fetches only the published version. Unpublished or unknown sites return 404.
+- **Enquiries.** The live form posts to `POST /api/public/sites/:subdomain/enquiries`. The
+  business is taken from the subdomain, not the form. A hidden honeypot field drops bots,
+  and each visitor IP may send 5 enquiries per site per 10 minutes (in memory for now;
+  needs Redis with more than one server). Owners read them at `/enquiries`.
+
 ## API module pattern
 
 Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`
@@ -96,7 +107,8 @@ lives in `prisma/schema.prisma`.
 - Stage 2: AI draft (needs the approved AI provider and cost limits).
 - Stage 3: chat edits ("make this headline shorter"). They need the AI service, so they wait
   for the AI provider. The visual editor itself is done (`apps/web/src/app/sites/[id]`).
-- Stage 4: public renderer on subdomains, enquiry form submission.
+- Stage 4 production: wildcard DNS and SSL for `*.siteryze.com`, hosting, and email
+  notification of new enquiries (all still open decisions).
 - LeadRyze link: confirm the LeadRyze endpoint and auth for fetching a tenant logo, and
   how a SiteRyze business gets linked to its LeadRyze tenant (`crmTenantId`).
 - Open decisions: hosting, storage (S3), Redis, rate limiting.

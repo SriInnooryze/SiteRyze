@@ -155,6 +155,8 @@ model Enquiry {
   phone      String?
   company    String?
   message    String?
+  /// Set when the owner opens it in the inbox. Null = unread.
+  readAt     DateTime?
   createdAt  DateTime @default(now())
 
   @@index([businessId, createdAt])

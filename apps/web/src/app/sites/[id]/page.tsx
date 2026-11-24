@@ -13,7 +13,7 @@ import {
   type Theme,
 } from "@siteryze/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Rocket, Save, Smartphone, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ExternalLink, ArrowLeft, ArrowUp, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Rocket, Save, Smartphone, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +26,7 @@ import { FullPageSpinner, RequireAuth } from "@/components/RequireAuth";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
 import { confirmDialog, toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
+import { siteUrl } from "@/lib/media";
 import { SECTION_META } from "@/lib/sectionMeta";
 import type { SiteDetail } from "@/lib/types";
 
@@ -227,6 +228,11 @@ function Editor() {
           <Link href={`/preview/${site.id}`} className="btn-ghost hidden lg:inline-flex" title="Full-screen preview">
             <Eye className="h-4 w-4" />
           </Link>
+          {site.publishedVersionId && (
+            <a href={siteUrl(site.subdomain)} target="_blank" rel="noreferrer" className="btn-ghost hidden lg:inline-flex" title="View live site">
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
           <button className="btn-outline py-2" disabled={!dirty || busy !== ""} onClick={save} title="Save draft (Ctrl+S)">
             {busy === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span className="hidden sm:inline">Save</span>

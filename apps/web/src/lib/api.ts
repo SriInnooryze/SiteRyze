@@ -55,4 +55,4 @@ export function errorMessage(err: unknown): string {
   return "Something went wrong";
 }
 
-export const mediaUrl = (id: string) => `/api/media/${id}/file`;
+export { mediaUrl } from "./media";

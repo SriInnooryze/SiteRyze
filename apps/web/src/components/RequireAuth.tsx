@@ -1,8 +1,9 @@
 "use client";
 
-import { Loader2, LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Inbox, LayoutDashboard, Loader2, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, refreshSession } from "@/lib/api";
 import { useAuth } from "@/store/auth";
@@ -34,6 +35,35 @@ export function FullPageSpinner({ label = "Loading…" }: { label?: string }) {
   );
 }
 
+/** Websites / Enquiries tabs, with the unread enquiry count. */
+function MainNav() {
+  const pathname = usePathname();
+  const enquiries = useQuery({
+    queryKey: ["enquiries"],
+    queryFn: async () => (await api.get<{ unreadCount: number }>("/enquiries")).data,
+    refetchInterval: 60_000,
+  });
+  const unread = enquiries.data?.unreadCount ?? 0;
+  const tabs = [
+    { href: "/dashboard", label: "Websites", icon: LayoutDashboard },
+    { href: "/enquiries", label: "Enquiries", icon: Inbox, badge: unread },
+  ];
+  return (
+    <nav className="mr-auto ml-6 hidden items-center gap-1 sm:flex" aria-label="Main">
+      {tabs.map(({ href, label, icon: Icon, badge }) => {
+        const active = pathname.startsWith(href);
+        return (
+          <Link key={href} href={href} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-ink"}`}>
+            <Icon className="h-4 w-4" />
+            {label}
+            {badge ? <span className="brand-gradient min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-white">{badge > 99 ? "99+" : badge}</span> : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 const initials = (name = "") =>
   name
     .split(/\s+/)
@@ -59,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/dashboard" aria-label="SiteRyze home">
             <Logo />
           </Link>
+          <MainNav />
           <div className="flex items-center gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold leading-tight">{business?.name}</p>

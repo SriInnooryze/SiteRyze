@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Eye, Globe, PenLine, Plus, Sparkles } from "lucide-react";
+import { ExternalLink, Eye, Globe, PenLine, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { NewSiteDialog } from "@/components/dashboard/NewSiteDialog";
@@ -9,6 +9,7 @@ import { SiteThumb } from "@/components/dashboard/SiteThumb";
 import { LogoCard } from "@/components/LogoCard";
 import { AppShell } from "@/components/RequireAuth";
 import { api } from "@/lib/api";
+import { siteUrl } from "@/lib/media";
 import { useAuth } from "@/store/auth";
 
 interface SiteSummary {
@@ -96,9 +97,15 @@ function Dashboard() {
                 <div className="mt-4 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate font-bold">{s.name}</h3>
-                    <p className="flex items-center gap-1 truncate text-xs text-slate-500">
-                      <Globe className="h-3 w-3" /> {s.subdomain}.siteryze.com
-                    </p>
+                    {live ? (
+                      <a href={siteUrl(s.subdomain)} target="_blank" rel="noreferrer" className="flex items-center gap-1 truncate text-xs text-brand-700 hover:underline">
+                        <Globe className="h-3 w-3" /> {s.subdomain}.siteryze.com
+                      </a>
+                    ) : (
+                      <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                        <Globe className="h-3 w-3" /> {s.subdomain}.siteryze.com
+                      </p>
+                    )}
                   </div>
                   {live ? <span className={changed ? "badge-warn" : "badge-live"}>{changed ? "Unpublished edits" : "Live"}</span> : <span className="badge-draft">Draft</span>}
                 </div>
@@ -110,6 +117,11 @@ function Dashboard() {
                   <Link href={`/preview/${s.id}`} className="btn-outline py-2" aria-label="Preview">
                     <Eye className="h-4 w-4" />
                   </Link>
+                  {live && (
+                    <a href={siteUrl(s.subdomain)} target="_blank" rel="noreferrer" className="btn-outline py-2" aria-label="View live site" title="View live site">
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  )}
                 </div>
               </article>
             );

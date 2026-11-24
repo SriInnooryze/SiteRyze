@@ -240,3 +240,60 @@ describe("create site", () => {
     expect(res.body[0].theme.primary).toMatch(/^#/);
   });
 });
+
+describe("enquiries", () => {
+  const send = (sub: string, body: object, ip = "203.0.113.10") =>
+    request(app).post(`/api/public/sites/${sub}/enquiries`).set("X-Forwarded-For", ip).send(body);
+
+  it("refuses enquiries for a site that is not published", async () => {
+    expect((await send("bravo-sneaky", { email: "x@example.com" })).status).toBe(404);
+  });
+
+  it("needs an email or a phone number", async () => {
+    const res = await send("alpha-pumps", { name: "No contact" });
+    expect(res.status).toBe(400);
+  });
+
+  it("stores an enquiry for the business that owns the site", async () => {
+    const res = await send("alpha-pumps", { name: "Visitor One", email: "Visitor@Example.com", message: "Price for 20 pumps?", businessId: "someone-else" });
+    expect(res.status).toBe(201);
+
+    const inbox = await request(app).get("/api/enquiries").set(auth(a.token));
+    expect(inbox.body.unreadCount).toBe(1);
+    expect(inbox.body.items[0]).toMatchObject({ name: "Visitor One", email: "visitor@example.com", readAt: null });
+    expect(inbox.body.items[0].site.subdomain).toBe("alpha-pumps");
+  });
+
+  it("silently drops bots that fill the hidden field", async () => {
+    const res = await send("alpha-pumps", { email: "bot@spam.test", website: "http://spam.test" });
+    expect(res.status).toBe(201);
+    const inbox = await request(app).get("/api/enquiries").set(auth(a.token));
+    expect(inbox.body.items.some((e: { email: string }) => e.email === "bot@spam.test")).toBe(false);
+  });
+
+  it("rate-limits one visitor flooding one site", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 7; i++) statuses.push((await send("alpha-pumps", { email: `flood${i}@example.com` }, "198.51.100.7")).status);
+    expect(statuses.slice(0, 5)).toEqual([201, 201, 201, 201, 201]);
+    expect(statuses.at(-1)).toBe(429);
+  });
+
+  it("keeps each business's inbox private", async () => {
+    const mine = await request(app).get("/api/enquiries").set(auth(a.token));
+    const id = mine.body.items[0].id;
+    const theirs = await request(app).get("/api/enquiries").set(auth(b.token));
+    expect(theirs.body.items).toEqual([]);
+    expect((await request(app).patch(`/api/enquiries/${id}`).set(auth(b.token)).send({ read: true })).status).toBe(404);
+    expect((await request(app).delete(`/api/enquiries/${id}`).set(auth(b.token))).status).toBe(404);
+  });
+
+  it("marks an enquiry read and deletes it", async () => {
+    const before = await request(app).get("/api/enquiries").set(auth(a.token));
+    const id = before.body.items[0].id;
+    const read = await request(app).patch(`/api/enquiries/${id}`).set(auth(a.token)).send({ read: true });
+    expect(read.body.readAt).toBeTruthy();
+    const after = await request(app).get("/api/enquiries").set(auth(a.token));
+    expect(after.body.unreadCount).toBe(before.body.unreadCount - 1);
+    await request(app).delete(`/api/enquiries/${id}`).set(auth(a.token)).expect(204);
+  });
+});

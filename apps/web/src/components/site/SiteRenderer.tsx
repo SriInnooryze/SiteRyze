@@ -1,6 +1,7 @@
 import type { Page, Section } from "@siteryze/shared";
 import type { CSSProperties, ReactNode } from "react";
-import { mediaUrl } from "@/lib/api";
+import { mediaUrl } from "@/lib/media";
+import { EnquiryForm } from "./EnquiryForm";
 
 export type RenderMode = "preview" | "public";
 
@@ -15,6 +16,10 @@ interface Props {
   /** Editor only: highlight a section and let the owner click to select it. */
   selectedSectionId?: string | null;
   onSelectSection?: (id: string) => void;
+  /** Live site: real links between pages (server-rendered, no JavaScript needed). */
+  linkFor?: (slug: string) => string;
+  /** Live site: lets the enquiry form submit to this site. */
+  subdomain?: string;
 }
 
 /**
@@ -25,7 +30,19 @@ interface Props {
  * Layout uses container queries (@container / @2xl:), not screen width, so the editor's
  * phone frame shows the real mobile layout even on a laptop screen.
  */
-export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug, onNavigate, mode, selectedSectionId, onSelectSection }: Props) {
+export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug, onNavigate, mode, selectedSectionId, onSelectSection, linkFor, subdomain }: Props) {
+  /** A link on the live site, a button in the editor. */
+  const Nav = ({ slug, className, style, children }: { slug: string; className: string; style?: CSSProperties; children: ReactNode }) =>
+    linkFor ? (
+      <a href={linkFor(slug)} className={className} style={style}>
+        {children}
+      </a>
+    ) : (
+      <button type="button" onClick={() => onNavigate?.(slug)} className={className} style={style}>
+        {children}
+      </button>
+    );
+
   const page = pages.find((p) => p.slug === currentSlug) ?? pages[0];
   const contactPage = pages.find((p) => p.sections.some((s) => s.type === "enquiryForm") && p.slug !== "/") ?? pages.find((p) => p.slug === "/contact");
   const style = {
@@ -56,23 +73,23 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
           </div>
           <div className="flex flex-wrap items-center gap-1">
             {pages.map((p) => (
-              <button
+              <Nav
                 key={p.slug}
-                onClick={() => onNavigate?.(p.slug)}
+                slug={p.slug}
                 className="rounded-full px-3 py-1.5 text-sm font-semibold transition"
                 style={p.slug === page.slug ? { background: "var(--primary)", color: "white" } : { color: "#475569" }}
               >
                 {p.title}
-              </button>
+              </Nav>
             ))}
             {contactPage && contactPage.slug !== page.slug && (
-              <button
-                onClick={() => onNavigate?.(contactPage.slug)}
+              <Nav
+                slug={contactPage.slug}
                 className="ml-1 hidden px-4 py-2 text-sm font-bold text-white shadow-md transition hover:brightness-110 @2xl:inline-block"
                 style={{ background: "var(--accent)", borderRadius: "var(--radius-sm)" }}
               >
                 Get in touch
-              </button>
+              </Nav>
             )}
           </div>
         </div>
@@ -85,10 +102,10 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
             onClick={() => onSelectSection(s.id)}
             className={`relative cursor-pointer transition ${s.id === selectedSectionId ? "z-[1] outline outline-[3px] -outline-offset-[3px] outline-[#7c3aed]" : "hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-[#c4b5fd]"}`}
           >
-            <SectionView section={s} mode={mode} />
+            <SectionView section={s} mode={mode} subdomain={subdomain} />
           </div>
         ) : (
-          <SectionView key={s.id} section={s} mode={mode} />
+          <SectionView key={s.id} section={s} mode={mode} subdomain={subdomain} />
         ),
       )}
 
@@ -103,9 +120,9 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
           </div>
           <div className="flex flex-wrap gap-4 text-sm text-white/80">
             {pages.map((p) => (
-              <button key={p.slug} onClick={() => onNavigate?.(p.slug)} className="hover:text-white">
+              <Nav key={p.slug} slug={p.slug} className="hover:text-white">
                 {p.title}
-              </button>
+              </Nav>
             ))}
           </div>
         </div>
@@ -114,11 +131,11 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
   );
 }
 
-function SectionView({ section, mode }: { section: Section; mode: RenderMode }) {
+function SectionView({ section, mode, subdomain }: { section: Section; mode: RenderMode; subdomain?: string }) {
   const isPlaceholder = Boolean(section.content.placeholder);
   if (isPlaceholder && mode === "public") return null; // unfinished content never goes live
 
-  const body = renderSection(section);
+  const body = renderSection(section, subdomain);
   if (!isPlaceholder) return body;
   return (
     <div className="relative">
@@ -140,7 +157,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 const wrap = "mx-auto max-w-6xl px-5 @2xl:px-8";
 
-function renderSection(section: Section): ReactNode {
+function renderSection(section: Section, subdomain?: string): ReactNode {
   switch (section.type) {
     case "hero": {
       const c = section.content;
@@ -263,22 +280,7 @@ function renderSection(section: Section): ReactNode {
                 {c.text && <p className="relative mt-3 text-white/80">{c.text}</p>}
                 <p className="relative mt-8 text-sm text-white/60">We usually reply within one working day.</p>
               </div>
-              {/* Submitting goes live in Stage 4 (public enquiry endpoint). */}
-              <form className="grid gap-4 bg-white p-8 @2xl:p-10" onSubmit={(e) => e.preventDefault()}>
-                {c.fields.map((f) => (
-                  <label key={f} className="block space-y-1.5">
-                    <span className="text-sm font-semibold capitalize text-slate-700">{f}</span>
-                    {f === "message" ? (
-                      <textarea rows={4} className="w-full border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none" style={{ borderRadius: "var(--radius-sm)" }} disabled />
-                    ) : (
-                      <input className="w-full border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none" style={{ borderRadius: "var(--radius-sm)" }} disabled />
-                    )}
-                  </label>
-                ))}
-                <span className="mt-2 inline-flex w-full items-center justify-center px-6 py-3.5 font-bold text-white shadow-lg" style={{ background: "var(--accent)", borderRadius: "var(--radius-sm)" }}>
-                  {c.buttonText}
-                </span>
-              </form>
+              <EnquiryForm fields={c.fields} buttonText={c.buttonText} subdomain={subdomain} />
             </div>
           </div>
         </section>

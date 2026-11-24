@@ -12,6 +12,8 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
   UPLOAD_DIR: z.string().default("./uploads"),
   MAX_UPLOAD_MB: z.coerce.number().default(5),
+  // Enquiries one visitor (IP) may send to one site per 10 minutes.
+  ENQUIRY_RATE_LIMIT: z.coerce.number().min(1).default(5),
   // LeadRyze CRM branding import. Leave empty until the endpoint is confirmed.
   LEADRYZE_API_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
   LEADRYZE_API_KEY: z.string().optional(),
