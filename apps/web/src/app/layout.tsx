@@ -10,6 +10,9 @@ const display = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-displa
 export const metadata: Metadata = {
   title: "SiteRyze",
   description: "AI website builder and lightweight CMS",
+  // The dashboard, editor and previews must never appear in Google.
+  // Live sites (app/s/...) override this with index: true.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

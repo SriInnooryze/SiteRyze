@@ -22,6 +22,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Never rewrite API calls, Next.js assets or files with an extension.
-  matcher: ["/((?!api/|_next/|favicon.ico|.*\\..*).*)"],
+  // Never rewrite API calls, Next.js assets or other files with an extension,
+  // except the per-site SEO files, which each live site serves itself.
+  matcher: ["/((?!api/|_next/|favicon.ico|.*\\..*).*)", "/sitemap.xml", "/robots.txt", "/favicon.svg"],
 };

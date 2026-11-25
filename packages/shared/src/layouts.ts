@@ -44,7 +44,7 @@ export const industrialSupplier: LayoutDefinition = {
     {
       slug: "/",
       title: "Home",
-      seo: { title: "{{businessName}}", description: "Add a one-line description of what you supply." },
+      seo: { title: "{{businessName}}", description: "" },
       sections: [
         {
           type: "hero",
@@ -125,7 +125,7 @@ export const fitnessStudio: LayoutDefinition = {
     {
       slug: "/",
       title: "Home",
-      seo: { title: "{{businessName}}", description: "Add a one-line description of your studio." },
+      seo: { title: "{{businessName}}", description: "" },
       sections: [
         {
           type: "hero",
@@ -197,3 +197,9 @@ export function buildInitialContent(layout: Pick<LayoutDefinition, "pages">, bus
   const safeName = JSON.stringify(businessName).slice(1, -1); // escape quotes for JSON
   return JSON.parse(json.split("{{businessName}}").join(safeName)) as SiteContent;
 }
+
+/**
+ * Instruction text that early versions of the starter layouts saved as SEO
+ * descriptions. It must never reach Google, so it is treated as "not written".
+ */
+export const STARTER_SEO_TEXT = new Set(["Add a one-line description of what you supply.", "Add a one-line description of your studio."]);

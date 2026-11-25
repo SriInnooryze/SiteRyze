@@ -1,8 +1,9 @@
-import type { Page as SitePage } from "@siteryze/shared";
+import { businessStructuredData, pageSeo } from "@siteryze/shared";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
+import { absoluteMediaUrl, absolutePageUrl, loadPublishedSite, type PublishedSite } from "@/lib/publicSite";
 
 /**
  * The live website, rendered on the server so search engines see full HTML.
@@ -10,27 +11,7 @@ import { SiteRenderer } from "@/components/site/SiteRenderer";
  * Only the PUBLISHED version is ever fetched: drafts cannot appear here.
  */
 
-interface PublishedSite {
-  name: string;
-  theme: Record<string, string>;
-  logoMediaId: string | null;
-  content: { pages: SitePage[] };
-}
-
 type Params = Promise<{ subdomain: string; slug?: string[] }>;
-
-const API = process.env.API_URL ?? "http://localhost:4000";
-
-async function loadSite(subdomain: string): Promise<PublishedSite | null> {
-  if (!/^[a-z0-9-]{1,32}$/.test(subdomain)) return null;
-  // Always fresh, so a page is live the moment the owner publishes it. (A time-based
-  // cache served one stale copy after each publish.) Add on-demand revalidation
-  // here if traffic ever needs caching.
-  const res = await fetch(`${API}/api/public/sites/${subdomain}`, { cache: "no-store" });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Site API returned ${res.status}`);
-  return res.json();
-}
 
 function findPage(site: PublishedSite, slug?: string[]) {
   const path = "/" + (slug ?? []).join("/");
@@ -39,18 +20,38 @@ function findPage(site: PublishedSite, slug?: string[]) {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { subdomain, slug } = await params;
-  const site = await loadSite(subdomain);
+  const site = await loadPublishedSite(subdomain);
   const page = site && findPage(site, slug);
-  if (!site || !page) return { title: "Page not found" };
+  if (!site || !page) return { title: "Page not found", robots: { index: false } };
+
+  const seo = pageSeo(site.name, page, site.logoMediaId);
+  const url = absolutePageUrl(subdomain, page.slug);
+  const image = seo.imageId ? absoluteMediaUrl(subdomain, seo.imageId) : undefined;
+
   return {
-    title: page.seo.title || `${page.title} | ${site.name}`,
-    description: page.seo.description || undefined,
+    title: seo.title,
+    description: seo.description || undefined,
+    // Live pages are for Google; the dashboard layout says noindex, this overrides it.
+    robots: { index: true, follow: true },
+    alternates: { canonical: url },
+    // What WhatsApp, LinkedIn and Facebook show when the link is shared.
+    openGraph: {
+      type: "website",
+      url,
+      siteName: site.name,
+      title: seo.title,
+      description: seo.description || undefined,
+      ...(image ? { images: [{ url: image, alt: seo.title }] } : {}),
+    },
+    twitter: { card: image ? "summary_large_image" : "summary", title: seo.title, description: seo.description || undefined, ...(image ? { images: [image] } : {}) },
+    // Browser-tab icon: the logo, or a letter icon in the site's colour.
+    icons: { icon: site.logoMediaId ? absoluteMediaUrl(subdomain, site.logoMediaId) : `/s/${subdomain}/favicon.svg` },
   };
 }
 
 export default async function PublicSitePage({ params }: { params: Params }) {
   const { subdomain, slug } = await params;
-  const site = await loadSite(subdomain);
+  const site = await loadPublishedSite(subdomain);
   if (!site) notFound();
   const page = findPage(site, slug);
   if (!page) notFound();
@@ -60,16 +61,30 @@ export default async function PublicSitePage({ params }: { params: Params }) {
   const onOwnHost = host.startsWith(`${subdomain}.`);
   const linkFor = (s: string) => (onOwnHost ? s : `/s/${subdomain}${s === "/" ? "" : s}`);
 
+  // Business details for Google, built only from facts the owner entered. "<" is
+  // escaped so text in the content can never close the script tag.
+  const structured = JSON.stringify(
+    businessStructuredData({
+      siteName: site.name,
+      url: absolutePageUrl(subdomain, "/"),
+      logoUrl: site.logoMediaId ? absoluteMediaUrl(subdomain, site.logoMediaId) : null,
+      content: site.content,
+    }),
+  ).replace(/</g, "\\u003c");
+
   return (
-    <SiteRenderer
-      siteName={site.name}
-      logoMediaId={site.logoMediaId}
-      theme={site.theme}
-      pages={site.content.pages}
-      currentSlug={page.slug}
-      mode="public"
-      linkFor={linkFor}
-      subdomain={subdomain}
-    />
+    <>
+      {page.slug === "/" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured }} />}
+      <SiteRenderer
+        siteName={site.name}
+        logoMediaId={site.logoMediaId}
+        theme={site.theme}
+        pages={site.content.pages}
+        currentSlug={page.slug}
+        mode="public"
+        linkFor={linkFor}
+        subdomain={subdomain}
+      />
+    </>
   );
 }

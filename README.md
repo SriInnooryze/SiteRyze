@@ -121,6 +121,13 @@ and that fake image files are rejected.
   and delete (type the address to confirm; removes versions and enquiries, keeps images).
   Address fields check availability as you type (`GET /api/sites/address-check`).
 
+- **SEO.** Each live site serves `/sitemap.xml`, `/robots.txt` and `/favicon.svg` (a letter
+  icon when there is no logo). Pages get a title, description, canonical URL and social
+  previews (Open Graph / Twitter). The home page includes Google structured data
+  (LocalBusiness) built only from facts the owner entered. The dashboard is `noindex`.
+  `packages/shared/src/seo.ts` decides titles, descriptions, share images and the editor's
+  SEO checklist, so the editor previews match what Google and WhatsApp show.
+
 ## API module pattern
 
 Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`

@@ -196,7 +196,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
               <div className="absolute -inset-3 rotate-3 opacity-60" style={{ background: "var(--accent)", borderRadius: "var(--radius)" }} />
               {c.imageId ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={mediaUrl(c.imageId)} alt="" className="relative aspect-[4/3] w-full object-cover shadow-2xl" style={{ borderRadius: "var(--radius)" }} />
+                <img src={mediaUrl(c.imageId)} alt={c.title} className="relative aspect-[4/3] w-full object-cover shadow-2xl" style={{ borderRadius: "var(--radius)" }} />
               ) : (
                 <div className="relative flex aspect-[4/3] w-full items-center justify-center bg-white/10 text-sm text-white/60 ring-1 ring-white/20 backdrop-blur" style={{ borderRadius: "var(--radius)" }}>
                   Add a photo

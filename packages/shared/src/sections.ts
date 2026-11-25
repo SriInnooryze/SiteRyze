@@ -189,7 +189,12 @@ export const pageSchema = z.object({
     .regex(/^\/[a-z0-9-]*$/, "Page address must look like /about (lowercase letters, numbers, hyphens)")
     .refine((s) => !RESERVED_SLUGS.includes(s), "That page address is reserved. Pick another."),
   title: text(60).min(1, "Can't be empty"),
-  seo: z.object({ title: text(70), description: text(160) }),
+  seo: z.object({
+    title: text(70),
+    description: text(160),
+    /** Image shown when the page is shared on WhatsApp, LinkedIn, Facebook. Falls back to the banner photo, then the logo. */
+    image: z.string().max(40).nullable().optional(),
+  }),
   sections: z.array(sectionSchema).max(30),
 });
 

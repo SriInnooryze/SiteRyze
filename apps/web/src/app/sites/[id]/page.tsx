@@ -6,6 +6,8 @@ import {
   SECTION_TYPES,
   moveItem,
   newPage,
+  pageSeo,
+  seoChecklist,
   slugFor,
   uniqueSlug,
   newSection,
@@ -650,6 +652,11 @@ function Editor() {
                   position={{ index: pageIndex, count: content.pages.length }}
                   onMove={movePage}
                   onDelete={() => void deletePage()}
+                  seo={{
+                    ...pageSeo(site.name, page, logoMediaId),
+                    url: `${siteUrl(site.subdomain).replace(/\/$/, "")}${page.slug}`,
+                    checklist: seoChecklist(site.name, content, page, logoMediaId),
+                  }}
                 />
               </div>
             </>

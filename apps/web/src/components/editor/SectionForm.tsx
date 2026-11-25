@@ -1,7 +1,8 @@
 "use client";
 
-import { RESERVED_SLUGS, type Page, type Section } from "@siteryze/shared";
-import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
+import { RESERVED_SLUGS, writtenDescription, type Page, type SeoCheck, type Section } from "@siteryze/shared";
+import { ArrowLeft, ArrowRight, CheckCircle2, Circle, Trash2 } from "lucide-react";
+import { mediaUrl } from "@/lib/media";
 import { useState } from "react";
 import { FormFieldsEditor } from "./FormFieldsEditor";
 import { ImagePicker } from "./ImagePicker";
@@ -318,6 +319,7 @@ export function PageSettings({
   position,
   onMove,
   onDelete,
+  seo,
 }: {
   page: Page;
   onChange: (next: Page) => void;
@@ -325,6 +327,8 @@ export function PageSettings({
   position: { index: number; count: number };
   onMove: (direction: -1 | 1) => void;
   onDelete: () => void;
+  /** What Google and social apps will show, plus the checklist. */
+  seo?: SeoInfo;
 }) {
   const isHome = page.slug === "/";
   return (
@@ -349,17 +353,7 @@ export function PageSettings({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 p-4">
-        <p className="label mb-3">How this page looks on Google</p>
-        <div className="mb-4 rounded-xl bg-slate-50 p-3">
-          <p className="truncate text-sm font-medium text-[#1a0dab]">{page.seo.title || page.title}</p>
-          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{page.seo.description || "Add a short description so people know what this page is about."}</p>
-        </div>
-        <div className="space-y-4">
-          <TextInput label="Search title" value={page.seo.title} max={70} onChange={(title) => onChange({ ...page, seo: { ...page.seo, title } })} />
-          <TextArea label="Search description" value={page.seo.description} max={160} onChange={(description) => onChange({ ...page, seo: { ...page.seo, description } })} />
-        </div>
-      </div>
+      {seo && <SeoPanel page={page} onChange={onChange} seo={seo} />}
 
       {!isHome && (
         <button type="button" className="btn-ghost w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={onDelete}>
@@ -405,6 +399,81 @@ function AddressField({ slug, takenSlugs, onChange }: { slug: string; takenSlugs
         />
       </div>
       {error ? <p className="text-xs text-rose-600">{error}</p> : <p className="text-xs text-slate-500">Changing it updates the menu links automatically.</p>}
+    </div>
+  );
+}
+
+export interface SeoInfo {
+  title: string;
+  description: string;
+  imageId: string | null;
+  url: string;
+  checklist: SeoCheck[];
+}
+
+/** Search and social settings with live previews and a plain-language checklist. */
+function SeoPanel({ page, onChange, seo }: { page: Page; onChange: (next: Page) => void; seo: SeoInfo }) {
+  const done = seo.checklist.filter((c) => c.ok).length;
+  const host = seo.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-slate-200 p-4">
+        <p className="label mb-3">On Google</p>
+        <div className="mb-4 rounded-xl bg-slate-50 p-3">
+          <p className="truncate text-[11px] text-slate-500">{host}</p>
+          <p className="truncate text-sm font-medium text-[#1a0dab]">{seo.title}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{seo.description || "No description yet. Google will pick some text from the page."}</p>
+        </div>
+        <div className="space-y-4">
+          <TextInput
+            label="Search title"
+            value={page.seo.title}
+            max={70}
+            hint={`Shown in Google and the browser tab. Empty = “${seo.title}”.`}
+            onChange={(title) => onChange({ ...page, seo: { ...page.seo, title } })}
+          />
+          <TextArea label="Search description" value={writtenDescription(page)} max={160} onChange={(description) => onChange({ ...page, seo: { ...page.seo, description } })} />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 p-4">
+        <p className="label mb-3">When shared on WhatsApp, LinkedIn, Facebook</p>
+        <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {seo.imageId ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaUrl(seo.imageId)} alt="" className="aspect-[1.91/1] w-full bg-slate-100 object-cover" />
+          ) : (
+            <div className="flex aspect-[1.91/1] items-center justify-center bg-slate-100 text-xs text-slate-400">No image</div>
+          )}
+          <div className="border-t border-slate-100 bg-slate-50 p-3">
+            <p className="text-[10px] uppercase tracking-wide text-slate-400">{host}</p>
+            <p className="truncate text-sm font-bold">{seo.title}</p>
+            {seo.description && <p className="line-clamp-1 text-xs text-slate-500">{seo.description}</p>}
+          </div>
+        </div>
+        <ImagePicker label="Share image (optional)" value={page.seo.image ?? null} onChange={(image) => onChange({ ...page, seo: { ...page.seo, image } })} />
+        <p className="mt-1 text-xs text-slate-500">If empty, the banner photo is used, then your logo.</p>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 p-4">
+        <p className="mb-3 flex items-center justify-between">
+          <span className="label">SEO checklist</span>
+          <span className={`badge ${done === seo.checklist.length ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>
+            {done}/{seo.checklist.length}
+          </span>
+        </p>
+        <ul className="space-y-2.5">
+          {seo.checklist.map((c) => (
+            <li key={c.label} className="flex items-start gap-2.5">
+              {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />}
+              <span>
+                <span className={`block text-sm font-semibold ${c.ok ? "text-slate-500" : ""}`}>{c.label}</span>
+                {!c.ok && <span className="block text-xs text-slate-500">{c.tip}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

@@ -513,3 +513,16 @@ describe("site settings", () => {
     expect(await prisma.siteVersion.count({ where: { siteId: copyId } })).toBe(0);
   });
 });
+
+describe("seo", () => {
+  it("saves a page share image and still accepts pages without one", async () => {
+    const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    const content = structuredClone(own.body.draft.content);
+    content.pages[0].seo.image = "img_abc123";
+    delete content.pages[1]?.seo.image;
+    const res = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content });
+    expect(res.status).toBe(200);
+    const after = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    expect(after.body.draft.content.pages[0].seo.image).toBe("img_abc123");
+  });
+});
