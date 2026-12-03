@@ -19,7 +19,10 @@ export interface BusinessInfo {
 }
 
 export interface AiStatus {
+  /** AI drafts are set up on this server. */
   available: boolean;
+  /** The AI writer answers right now. */
+  online: boolean;
   draftsLeftToday: number;
   tokensLeftThisMonth: number;
 }

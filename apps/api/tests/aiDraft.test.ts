@@ -2,7 +2,7 @@ import { applyDraft, buildDraftRequest, buildInitialContent, industrialSupplier,
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
-import { setAiClient, type AiClient } from "../src/integrations/aiService";
+import { AiOfflineError, setAiClient, type AiClient } from "../src/integrations/aiService";
 import { prisma } from "../src/lib/prisma";
 
 const app = createApp();
@@ -35,6 +35,15 @@ const lyingAi: AiClient = {
     slots["/::@seo::description"] = "<b>Seals</b> and gaskets.";
     return { slots, usage: { inputTokens: 900, outputTokens: 300 }, provider: "test", model: "test", practice: true };
   },
+  isOnline: async () => true,
+};
+
+/** Set up, but the service is not running. */
+const offlineAi: AiClient = {
+  draft: async () => {
+    throw new AiOfflineError("not reachable");
+  },
+  isOnline: async () => false,
 };
 
 describe("fact guard (unit)", () => {
@@ -138,6 +147,17 @@ describe("AI draft endpoint", () => {
     expect(await prisma.aiUsage.count({ where: { action: "site.draft" } })).toBe(1);
     const biz = await request(app).get("/api/business").set(auth(a));
     expect(biz.body.facts.summary).toBe(facts.summary);
+  });
+
+  it("says the writer is offline when the service is not running", async () => {
+    setAiClient(offlineAi);
+    const status = await request(app).get("/api/ai/status").set(auth(a));
+    expect(status.body).toMatchObject({ available: true, online: false });
+    const res = await request(app).post(`/api/ai/sites/${siteA}/draft`).set(auth(a)).send({ facts });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe("AI_OFFLINE");
+    // Nothing was used up.
+    expect(await prisma.aiUsage.count()).toBe(0);
   });
 
   it("another business cannot draft A's site", async () => {

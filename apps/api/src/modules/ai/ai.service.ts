@@ -1,6 +1,6 @@
 import { applyDraft, buildDraftRequest, LAYOUTS, normalizeContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
 import { env } from "../../config/env";
-import { getAiClient } from "../../integrations/aiService";
+import { AiOfflineError, getAiClient } from "../../integrations/aiService";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
@@ -24,8 +24,14 @@ async function usage(businessId: string) {
   };
 }
 
+/**
+ * `available`: AI drafts are set up on this server (the button shows).
+ * `online`: the AI service answers right now (the dialog can write a draft).
+ */
 export async function status(businessId: string) {
-  return { available: Boolean(getAiClient()), ...(await usage(businessId)) };
+  const client = getAiClient();
+  const [online, left] = await Promise.all([client ? client.isOnline() : Promise.resolve(false), usage(businessId)]);
+  return { available: Boolean(client), online, ...left };
 }
 
 /** One draft at a time per business, so two clicks cannot both slip under the limit. */
@@ -85,6 +91,10 @@ async function writeDraft(
   try {
     reply = await client.draft(request);
   } catch (err) {
+    if (err instanceof AiOfflineError) {
+      console.error(`${err.message}. Is it running? See "AI first draft" in the README.`);
+      throw new AppError(503, "AI_OFFLINE", "The AI writer is offline right now. Your answers are saved; try again in a few minutes.");
+    }
     console.error("AI draft failed", err);
     throw new AppError(502, "AI_UNAVAILABLE", "The AI writer is not responding. Try again in a minute.");
   }

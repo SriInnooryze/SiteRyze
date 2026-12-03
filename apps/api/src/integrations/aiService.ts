@@ -8,7 +8,12 @@ import { env } from "../config/env";
  */
 export interface AiClient {
   draft(request: DraftRequest): Promise<DraftReply>;
+  /** True if the service answers its health check within a couple of seconds. */
+  isOnline(): Promise<boolean>;
 }
+
+/** The service could not be reached at all (not running, wrong address, timed out). */
+export class AiOfflineError extends Error {}
 
 class HttpAiClient implements AiClient {
   constructor(
@@ -16,13 +21,30 @@ class HttpAiClient implements AiClient {
     private key: string,
   ) {}
 
+  async isOnline() {
+    try {
+      const res = await fetch(new URL("/health", this.baseUrl), { signal: AbortSignal.timeout(2_000) });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   async draft(request: DraftRequest) {
-    const res = await fetch(new URL("/v1/draft", this.baseUrl), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Service-Key": this.key },
-      body: JSON.stringify(request),
-      signal: AbortSignal.timeout(90_000),
-    });
+    let res: Response;
+    try {
+      res = await fetch(new URL("/v1/draft", this.baseUrl), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Service-Key": this.key },
+        body: JSON.stringify(request),
+        signal: AbortSignal.timeout(90_000),
+      });
+    } catch (err) {
+      // A timeout means it is running but slow; anything else (connection refused,
+      // unknown host) means nothing reached the service.
+      if (err instanceof Error && err.name === "TimeoutError") throw err;
+      throw new AiOfflineError(`AI service at ${this.baseUrl} is not reachable`, { cause: err });
+    }
     if (!res.ok) throw new Error(`AI service returned ${res.status}`);
     // The reply is checked like any outside input before we use a word of it.
     return draftReplySchema.parse(await res.json());

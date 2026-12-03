@@ -2,7 +2,7 @@
 
 import { AI_GOALS, AI_TONES, businessFactsSchema, emptyFacts, type BusinessFacts, type SiteContent } from "@siteryze/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Info, Loader2, Plus, ShieldCheck, Sparkles, Trash2, X } from "lucide-react";
+import { Info, Loader2, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, WifiOff, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
@@ -25,9 +25,15 @@ export const useAiStatus = () => useQuery({ queryKey: ["ai-status"], queryFn: as
 export function AiDraftDialog({ siteId, content, onDraft, onClose }: { siteId: string; content: SiteContent; onDraft: (r: AiDraftResult) => void; onClose: () => void }) {
   const business = useQuery({ queryKey: ["business"], queryFn: async () => (await api.get<BusinessInfo>("/business")).data });
   const status = useAiStatus();
+  const { refetch: refetchStatus } = status;
   const [facts, setFacts] = useState<BusinessFacts | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Check the writer is up each time the dialog opens, not from a cached answer.
+  useEffect(() => {
+    void refetchStatus();
+  }, [refetchStatus]);
 
   // Pre-fill with the answers given last time.
   useEffect(() => {
@@ -68,6 +74,7 @@ export function AiDraftDialog({ siteId, content, onDraft, onClose }: { siteId: s
 
   const s = status.data;
   const outOfDrafts = s && s.draftsLeftToday <= 0;
+  const offline = s?.available === true && !s.online;
 
   return (
     <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-ink/40 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={() => !busy && onClose()}>
@@ -215,6 +222,17 @@ export function AiDraftDialog({ siteId, content, onDraft, onClose }: { siteId: s
                 <Info className="h-4 w-4 shrink-0" /> AI drafts are not switched on for this server yet.
               </p>
             )}
+            {offline && (
+              <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
+                <span className="flex-1">
+                  <strong>The AI writer is offline right now.</strong> Fill in your answers anyway; they are kept. Try again in a few minutes.
+                </span>
+                <button type="button" className="btn-outline btn-sm shrink-0" disabled={status.isFetching} onClick={() => void refetchStatus()}>
+                  <RefreshCw className={`h-3.5 w-3.5 ${status.isFetching ? "animate-spin" : ""}`} /> Check again
+                </button>
+              </div>
+            )}
             <FormError message={error} />
           </div>
         )}
@@ -225,7 +243,7 @@ export function AiDraftDialog({ siteId, content, onDraft, onClose }: { siteId: s
             <button type="button" className="btn-outline" onClick={onClose} disabled={busy}>
               {busy ? "Please wait" : "Not now"}
             </button>
-            <button className="btn" disabled={busy || !facts || !s?.available || outOfDrafts}>
+            <button className="btn" disabled={busy || !facts || !s?.available || offline || outOfDrafts} title={offline ? "The AI writer is offline" : undefined}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {busy ? "Writing your draft…" : "Write my draft"}
             </button>
