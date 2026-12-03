@@ -20,10 +20,11 @@ import {
   type Theme,
 } from "@siteryze/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, CloudCheck, ExternalLink, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Redo2, Rocket, Save, Settings, Smartphone, Trash2, Undo2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, CloudCheck, ExternalLink, Eye, History, Layers, Loader2, Monitor, Palette, Plus, Redo2, Rocket, Save, Settings, Smartphone, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AiDraftDialog, useAiStatus } from "@/components/editor/AiDraftDialog";
 import { PageSettings, SectionForm } from "@/components/editor/SectionForm";
 import { ThemePanel } from "@/components/editor/ThemePanel";
 import { VersionsPanel } from "@/components/editor/VersionsPanel";
@@ -36,7 +37,7 @@ import { confirmDialog, toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
 import { siteUrl } from "@/lib/media";
 import { SECTION_META } from "@/lib/sectionMeta";
-import type { SiteDetail } from "@/lib/types";
+import type { AiDraftResult, SiteDetail } from "@/lib/types";
 
 export default function EditorPage() {
   return (
@@ -69,6 +70,19 @@ function Editor() {
   const [adding, setAdding] = useState(false);
   const [addingPage, setAddingPage] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState("");
+  const aiStatus = useAiStatus();
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiNote, setAiNote] = useState<Pick<AiDraftResult, "skipped" | "practice"> | null>(null);
+
+  // New sites arrive with ?draft=1 when the owner asked for an AI first draft.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("draft") !== "1") return;
+    setAiOpen(true);
+    params.delete("draft");
+    const rest = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
 
   // Load the saved draft into the editor once.
   useEffect(() => {
@@ -260,6 +274,17 @@ function Editor() {
     toast.info("Version loaded. Press Ctrl+Z to undo.");
   }
 
+  /** One undoable change; autosave stores it as a draft. Nothing goes live until Publish. */
+  function applyAiDraft(r: AiDraftResult) {
+    change(r.content);
+    setSelectedId(null);
+    setAiOpen(false);
+    setAiNote(r.skipped.length > 0 || r.practice ? { skipped: r.skipped, practice: r.practice } : null);
+    void qc.invalidateQueries({ queryKey: ["business"] });
+    void qc.invalidateQueries({ queryKey: ["ai-status"] });
+    toast.success(`Draft written: ${r.filled} piece${r.filled === 1 ? "" : "s"} of text. Check each page, then publish. Ctrl+Z undoes it.`);
+  }
+
   function goToPage(s: string) {
     setSlug(s);
     setSelectedId(null);
@@ -362,6 +387,12 @@ function Editor() {
         </div>
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
+          {aiStatus.data?.available && (
+            <button className="btn-outline py-2" disabled={busy !== ""} onClick={() => setAiOpen(true)} title="Write the site's text from a few answers about your business">
+              <Sparkles className="h-4 w-4" />
+              <span className="hidden xl:inline">AI draft</span>
+            </button>
+          )}
           <Link href={`/sites/${site.id}/settings`} className="btn-ghost" title="Site settings: name, address, unpublish, duplicate, delete" aria-label="Site settings">
             <Settings className="h-4 w-4" />
           </Link>
@@ -400,6 +431,38 @@ function Editor() {
           </button>
         </div>
       )}
+
+      {aiNote && (
+        <div className="flex items-start gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex-1">
+            {aiNote.practice && (
+              <p>
+                <strong>Practice mode:</strong> the AI provider isn't connected yet, so this draft is built from your own answers. Rewrite anything that reads stiffly.
+              </p>
+            )}
+            {aiNote.skipped.length > 0 && (
+              <>
+                <p>
+                  <strong>Left for you to write</strong> ({aiNote.skipped.length}), because the AI text included facts you didn't give us:
+                </p>
+                <ul className="mt-0.5 list-disc pl-5">
+                  {aiNote.skipped.slice(0, 5).map((s) => (
+                    <li key={s.key}>
+                      {s.page} page: {s.reason}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+          <button aria-label="Dismiss" onClick={() => setAiNote(null)}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {aiOpen && <AiDraftDialog siteId={site.id} content={cleaned(content)} onDraft={applyAiDraft} onClose={() => setAiOpen(false)} />}
 
       <div className="grid min-h-0 flex-1 grid-cols-[288px_1fr_360px]">
         {/* Left sidebar */}

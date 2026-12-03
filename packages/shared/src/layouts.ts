@@ -18,6 +18,8 @@ export interface LayoutDefinition {
   description: string;
   styleTags: string[];
   theme: Theme;
+  /** Sections that list what the business offers. The AI draft fills them from the owner's services. */
+  offerSections?: string[];
   pages: Page[];
 }
 
@@ -40,6 +42,7 @@ export const industrialSupplier: LayoutDefinition = {
   description: "Capabilities, sectors served and a quote request form for equipment and parts suppliers.",
   styleTags: ["solid", "technical", "trustworthy"],
   theme: { primary: "#1f3a5f", accent: "#e0812b", font: "sans", corners: "square" },
+  offerSections: ["home-capabilities", "products-range"],
   pages: [
     {
       slug: "/",
@@ -121,6 +124,7 @@ export const fitnessStudio: LayoutDefinition = {
   description: "Classes, coaches, gallery and a membership enquiry form for studios and gyms.",
   styleTags: ["energetic", "bold", "friendly"],
   theme: { primary: "#111827", accent: "#22c55e", font: "sans", corners: "rounded" },
+  offerSections: ["home-classes", "classes-timetable"],
   pages: [
     {
       slug: "/",

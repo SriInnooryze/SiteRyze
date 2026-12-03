@@ -1,0 +1,100 @@
+"""Stand-in writer used until an AI provider is approved.
+
+It does not call any model. It arranges the owner's own words into each slot,
+so the whole flow (form, API, cost tracking, fact checks, editor) works end to
+end today. Its text is plain on purpose and never adds a fact.
+"""
+
+import re
+
+from ..models import DraftReply, DraftRequest, Facts, Slot, Usage
+from ..prompt import build_prompt, estimate_tokens
+
+BUTTON = {"enquiries": "Send an enquiry", "quotes": "Request a quote", "bookings": "Book a visit", "calls": "Call us"}
+CTA_HEADING = {
+    "enquiries": "Have a question?",
+    "quotes": "Need a quote?",
+    "bookings": "Ready to visit?",
+    "calls": "Want to talk it through?",
+}
+CTA_TEXT = {
+    "enquiries": "Send us a message and we will get back to you.",
+    "quotes": "Tell us what you need and we will send you a quote.",
+    "bookings": "Tell us when suits you and we will confirm your visit.",
+    "calls": "Leave your number and we will call you back.",
+}
+
+
+def sentence(text: str) -> str:
+    """Trims, capitalises and ends with a full stop."""
+    t = re.sub(r"\s+", " ", text).strip()
+    if not t:
+        return ""
+    t = t[0].upper() + t[1:]
+    return t if t[-1] in ".!?" else t + "."
+
+
+def clip(text: str, limit: int) -> str:
+    """Cuts at a word boundary so text never ends mid-word."""
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:-")
+    return cut + "…"
+
+
+def first_sentence(text: str) -> str:
+    return re.split(r"(?<=[.!?])\s", sentence(text), maxsplit=1)[0]
+
+
+class FakeProvider:
+    name = "fake"
+    model = "practice-writer"
+    practice = True
+
+    def draft(self, req: DraftRequest) -> DraftReply:
+        out = {s.key: clip(self.write(s, req), s.maxLength) for s in req.slots}
+        out = {k: v for k, v in out.items() if v}
+        system, user = build_prompt(req)
+        return DraftReply(
+            slots=out,
+            usage=Usage(
+                inputTokens=estimate_tokens(system + user),
+                outputTokens=estimate_tokens(" ".join(out.values())),
+            ),
+            provider=self.name,
+            model=self.model,
+            practice=self.practice,
+        )
+
+    def write(self, slot: Slot, req: DraftRequest) -> str:
+        f: Facts = req.facts
+        name = req.business.name
+        page = slot.context.page
+        summary = sentence(f.summary)
+        who = f" for {f.audience.strip().rstrip('.')}" if f.audience.strip() else ""
+        where = sentence(f"We work across {f.area.strip()}") if f.area.strip() else ""
+
+        match slot.kind:
+            case "heroTitle":
+                return name
+            case "heroText":
+                return " ".join(p for p in [summary, where] if p)
+            case "buttonText":
+                return BUTTON[f.goal]
+            case "sectionIntro":
+                return sentence(f"What {name} offers{who}")
+            case "serviceDescription":
+                return sentence(slot.context.ownerNotes or "")
+            case "aboutText":
+                return " ".join(p for p in [summary, sentence(f.difference), where] if p)
+            case "ctaHeading":
+                return CTA_HEADING[f.goal]
+            case "ctaText" | "formText":
+                return CTA_TEXT[f.goal]
+            case "seoTitle":
+                return name if page.lower() == "home" else f"{page} | {name}"
+            case "seoDescription":
+                if page.lower() == "about" and f.difference.strip():
+                    return first_sentence(f.difference)
+                return first_sentence(f.summary)
+        return ""

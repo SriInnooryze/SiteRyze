@@ -1,4 +1,4 @@
-import type { SiteContent } from "@siteryze/shared";
+import type { BusinessFacts, SiteContent } from "@siteryze/shared";
 
 export interface SiteDetail {
   site: { id: string; name: string; subdomain: string; theme: Record<string, string>; draftVersionId: string | null; publishedVersionId: string | null };
@@ -12,6 +12,23 @@ export interface BusinessInfo {
   type: "B2B" | "B2C";
   industry: string | null;
   logoMediaId: string | null;
+  /** Answers from the AI draft form, empty until first used. */
+  facts: BusinessFacts;
   crmLinked: boolean;
   crmAvailable: boolean;
+}
+
+export interface AiStatus {
+  available: boolean;
+  draftsLeftToday: number;
+  tokensLeftThisMonth: number;
+}
+
+export interface AiDraftResult {
+  content: SiteContent;
+  filled: number;
+  skipped: { key: string; page: string; reason: string }[];
+  /** True while the stand-in writer is used (no AI provider approved yet). */
+  practice: boolean;
+  draftsLeftToday: number;
 }

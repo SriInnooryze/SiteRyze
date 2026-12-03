@@ -1,4 +1,4 @@
 fastapi>=0.115
 uvicorn[standard]>=0.32
-# Stage 2, once the AI provider is approved:
-# langchain, langgraph, and the provider SDK
+python-dotenv>=1.0
+# Add the approved AI provider's SDK here when it is chosen.

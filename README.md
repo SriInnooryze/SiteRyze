@@ -12,7 +12,7 @@ private draft preview.
 | API | Node.js, Express, TypeScript, Zod, Prisma | `apps/api` |
 | Database | PostgreSQL | `apps/api/prisma` |
 | Section schemas + layouts | Zod (shared by API and web) | `packages/shared` |
-| AI service (Stage 2) | Python, FastAPI | `services/ai` |
+| AI service (Stage 2 first draft) | Python, FastAPI | `services/ai` |
 
 ## First-time setup
 
@@ -31,6 +31,20 @@ Put a random value in `JWT_ACCESS_SECRET` in `apps/api/.env`:
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
+For the AI first draft (optional; needs Python 3.11+):
+
+```powershell
+cd services\ai
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+copy .env.example .env
+cd ..\..
+```
+
+Put the same random value in `AI_SERVICE_KEY` in both `services/ai/.env` and `apps/api/.env`,
+and set `AI_SERVICE_URL="http://localhost:8000"` in `apps/api/.env`. Then run `npm run db:seed`
+again so the layouts know which sections list your services.
+
 ## Every day
 
 Three terminals, from the repo root:
@@ -39,6 +53,12 @@ Three terminals, from the repo root:
 npm run db:local      # 1. Postgres on localhost:5433 (keep open)
 npm run dev:api       # 2. API on http://localhost:4000
 npm run dev:web       # 3. App on http://localhost:3000
+```
+
+For AI drafts, a fourth terminal:
+
+```powershell
+cd services\ai; .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
 If `db:local` warns that the `siteryze` database is not UTF-8 (older installs on Windows),
@@ -66,7 +86,10 @@ npm test
 Runs against the separate `siteryze_test` database (reset on every run). Covers login and
 token refresh, that two businesses cannot see each other's sites or media, that a
 `businessId` sent in a request body is ignored, that drafts stay private until published,
-and that fake image files are rejected.
+that fake image files are rejected, and that AI drafts drop invented facts, respect the daily
+limit, save nothing and cannot touch another business's site.
+
+The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytest`.
 
 ## How it fits together
 
@@ -128,6 +151,23 @@ and that fake image files are rejected.
   `packages/shared/src/seo.ts` decides titles, descriptions, share images and the editor's
   SEO checklist, so the editor previews match what Google and WhatsApp show.
 
+- **AI first draft** (Stage 2). The owner answers a few questions (what you do, customers,
+  services, area, what makes you different, goal, tone, contact details), from the new-site
+  dialog or the editor's AI draft button. The answers are kept in `Business.details.facts`.
+  `packages/shared/src/aiDraft.ts` lists the only text the AI may write (banner, intros,
+  service descriptions, about text, call-to-action, form text, Google title and description)
+  and applies the reply with checks: service names are the owner's own; prices, quotes,
+  numbers, FAQ, gallery and hours are never AI slots; any text with a number, price or claim
+  ("certified", "since", "best"…) the owner did not write is dropped and listed for them;
+  contact details are copied by code into a Contact section. The API (`modules/ai`) calls
+  `services/ai` with a shared key and returns the draft *unsaved*; the editor loads it as one
+  undoable change, so nothing goes live until Publish. Limits per business:
+  `AI_DRAFTS_PER_DAY` (default 5) and `AI_MONTHLY_TOKEN_LIMIT` (default 200,000), tracked in
+  `AiUsage`, one draft at a time. Until a provider is approved, `AI_PROVIDER=fake` uses a
+  stand-in writer that only rearranges the owner's answers (the editor says "Practice mode").
+  To add the real provider: a class like `FakeProvider` in `services/ai/app/providers` that
+  sends `build_prompt()` (the rules are in `app/prompt.py`) to the model.
+
 ## API module pattern
 
 Each module in `apps/api/src/modules/<name>/` has `*.validation.ts` (Zod), `*.service.ts`
@@ -136,7 +176,9 @@ lives in `prisma/schema.prisma`.
 
 ## Not done yet
 
-- Stage 2: AI draft (needs the approved AI provider and cost limits).
+- Stage 2: connect the approved AI provider (the draft flow, checks and limits are built and
+  run on the stand-in writer). Confirm the real per-business limits and price per token, then
+  fill `AiUsage.costEstimate`.
 - Stage 3: chat edits ("make this headline shorter"). They need the AI service, so they wait
   for the AI provider. The visual editor itself is done (`apps/web/src/app/sites/[id]`).
 - Stage 4 production: wildcard DNS and SSL for `*.siteryze.com`, hosting, and email

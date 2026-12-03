@@ -18,6 +18,12 @@ const envSchema = z.object({
   LEADRYZE_API_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
   LEADRYZE_API_KEY: z.string().optional(),
   LEADRYZE_LOGO_PATH: z.string().default("/api/internal/tenants/:tenantId/branding/logo"),
+  // AI draft (Stage 2): the Python service in services/ai. Empty URL = AI drafts switched off.
+  AI_SERVICE_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
+  AI_SERVICE_KEY: z.string().optional(),
+  // Cost limits per business. Drafts per rolling 24 hours, tokens per rolling 30 days.
+  AI_DRAFTS_PER_DAY: z.coerce.number().int().min(0).default(5),
+  AI_MONTHLY_TOKEN_LIMIT: z.coerce.number().int().min(0).default(200_000),
 });
 
 export const env = envSchema.parse(process.env);

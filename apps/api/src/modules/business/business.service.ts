@@ -1,3 +1,4 @@
+import { readStoredFacts, type BusinessFacts } from "@siteryze/shared";
 import { getCrmClient } from "../../integrations/leadryze";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
@@ -6,10 +7,17 @@ import * as media from "../media/media.service";
 export async function getBusiness(businessId: string) {
   const b = await prisma.business.findUniqueOrThrow({
     where: { id: businessId },
-    select: { id: true, name: true, type: true, industry: true, logoMediaId: true, crmTenantId: true },
+    select: { id: true, name: true, type: true, industry: true, logoMediaId: true, crmTenantId: true, details: true },
   });
-  const { crmTenantId, ...rest } = b;
-  return { ...rest, crmLinked: Boolean(crmTenantId), crmAvailable: Boolean(getCrmClient()) };
+  const { crmTenantId, details, ...rest } = b;
+  return { ...rest, facts: readStoredFacts(details), crmLinked: Boolean(crmTenantId), crmAvailable: Boolean(getCrmClient()) };
+}
+
+/** The owner's answers from the AI draft form. Kept in Business.details so the form is pre-filled. */
+export async function saveFacts(businessId: string, facts: BusinessFacts) {
+  const b = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { details: true } });
+  const details = b.details && typeof b.details === "object" && !Array.isArray(b.details) ? b.details : {};
+  await prisma.business.update({ where: { id: businessId }, data: { details: { ...details, facts } } });
 }
 
 /** Uses an already-uploaded file as the logo. The file must belong to this business. */

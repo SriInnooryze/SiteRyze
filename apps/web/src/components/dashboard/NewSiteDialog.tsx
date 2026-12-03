@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AddressInput } from "@/components/AddressInput";
 import { FormError } from "@/components/AuthLayout";
 import { toast } from "@/components/ui/feedback";
+import { useAiStatus } from "@/components/editor/AiDraftDialog";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/store/auth";
 import { SiteThumb } from "./SiteThumb";
@@ -42,6 +43,9 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
   const [layoutKey, setLayoutKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [addressOk, setAddressOk] = useState(false);
+  const ai = useAiStatus();
+  const [withAi, setWithAi] = useState(true);
+  const aiOn = Boolean(ai.data?.available) && withAi;
 
   // Suggest the first layout matching the business type (B2B/B2C).
   const recommended = layouts.data?.find((l) => l.type === business?.type)?.key;
@@ -57,8 +61,8 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
     mutationFn: async () => (await api.post<{ id: string }>("/sites", { name, subdomain, layoutKey: chosen })).data,
     onSuccess: (site) => {
       qc.invalidateQueries({ queryKey: ["sites"] });
-      toast.success("Website created. Let's make it yours.");
-      router.push(`/sites/${site.id}`);
+      toast.success(aiOn ? "Website created. Now a few questions for your draft." : "Website created. Let's make it yours.");
+      router.push(`/sites/${site.id}${aiOn ? "?draft=1" : ""}`);
     },
     onError: (err) => setError(errorMessage(err)),
   });
@@ -163,6 +167,17 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
               })}
             </div>
           </fieldset>
+          {ai.data?.available && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50/50 p-4">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-brand-600" checked={withAi} onChange={(e) => setWithAi(e.target.checked)} />
+              <span>
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Sparkles className="h-4 w-4 text-brand-600" /> Write a first draft for me
+                </span>
+                <span className="block text-sm text-slate-600">Answer a few questions about your business and we'll fill in your headlines, descriptions and Google text. You review it before anything goes live.</span>
+              </span>
+            </label>
+          )}
           <FormError message={error} />
         </div>
 
