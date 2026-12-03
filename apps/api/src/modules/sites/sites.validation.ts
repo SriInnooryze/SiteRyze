@@ -33,8 +33,19 @@ export const updateSiteSchema = z
   .object({
     name: z.string().trim().min(1, "Can't be empty").max(100).optional(),
     subdomain: subdomainSchema.optional(),
+    /** Email the owner about new enquiries. */
+    alertsEnabled: z.boolean().optional(),
+    /** Where alerts go; empty or null = the owners' sign-in emails. */
+    alertEmail: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(200)
+      .refine((v) => v === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Enter a valid email or leave it empty")
+      .nullable()
+      .optional(),
   })
-  .refine((v) => v.name !== undefined || v.subdomain !== undefined, "Nothing to change");
+  .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to change");
 
 export const duplicateSiteSchema = z.object({
   name: z.string().trim().min(1, "Can't be empty").max(100),

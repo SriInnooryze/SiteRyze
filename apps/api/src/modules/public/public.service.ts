@@ -3,6 +3,7 @@ import { env } from "../../config/env";
 import { AppError, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { createRateLimiter } from "../../lib/rateLimit";
+import { sendEnquiryAlert } from "../enquiries/enquiryAlerts";
 import type { EnquiryInput } from "./public.validation";
 
 async function loadPublished(subdomain: string) {
@@ -80,7 +81,8 @@ export async function submitEnquiry(subdomain: string, input: EnquiryInput, ip: 
     .filter((f) => !mapped.has(f.id) && values[f.id] !== undefined && values[f.id] !== "")
     .map((f) => ({ label: f.label, value: f.type === "checkbox" ? (values[f.id] ? "Yes" : "No") : String(values[f.id]) }));
 
-  await prisma.enquiry.create({
+  const enquiry = await prisma.enquiry.create({
+    select: { id: true },
     data: {
       businessId: site.businessId,
       siteId: site.id,
@@ -92,6 +94,8 @@ export async function submitEnquiry(subdomain: string, input: EnquiryInput, ip: 
       answers: answers.length ? answers : undefined,
     },
   });
-  // Email notification to the owner is still an open decision (see README).
+  // Not awaited: the visitor never waits on the mail server, and a failed email
+  // cannot fail an enquiry that is already saved in the inbox.
+  void sendEnquiryAlert(enquiry.id);
   return { ok: true };
 }

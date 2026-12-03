@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Copy, ExternalLink, Globe, Loader2, PowerOff, Rocket, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Bell, BellOff, Copy, ExternalLink, Globe, Loader2, PowerOff, Rocket, Save, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -11,6 +11,7 @@ import { confirmDialog, toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
 import { siteUrl } from "@/lib/media";
 import type { SiteDetail } from "@/lib/types";
+import { useAuth } from "@/store/auth";
 
 export default function SiteSettingsPage() {
   return (
@@ -41,6 +42,7 @@ function SiteSettings() {
 
       <General siteId={site.id} name={site.name} subdomain={site.subdomain} live={live} />
       <Publishing siteId={site.id} subdomain={site.subdomain} live={live} hasDraft={Boolean(site.draftVersionId)} upToDate={site.publishedVersionId === site.draftVersionId} />
+      <EnquiryAlerts siteId={site.id} enabled={site.alertsEnabled} email={site.alertEmail} />
       {/* key: start fresh (new suggested name) whenever the site is renamed */}
       <Duplicate key={site.name} siteId={site.id} name={site.name} />
       <DangerZone siteId={site.id} subdomain={site.subdomain} live={live} />
@@ -143,6 +145,102 @@ function General({ siteId, name, subdomain, live }: { siteId: string; name: stri
           )}
         </div>
       </form>
+    </Card>
+  );
+}
+
+/* ---------- Enquiry alerts ---------- */
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function EnquiryAlerts({ siteId, enabled, email }: { siteId: string; enabled: boolean; email: string | null }) {
+  const refresh = useRefresh(siteId);
+  const me = useAuth((s) => s.user);
+  const [address, setAddress] = useState(email ?? "");
+  useEffect(() => setAddress(email ?? ""), [email]);
+
+  const trimmed = address.trim().toLowerCase();
+  const valid = trimmed === "" || EMAIL_RE.test(trimmed);
+  const changed = trimmed !== (email ?? "");
+  const defaultTo = me?.role === "OWNER" ? `your sign-in email (${me.email})` : "the owner's sign-in email";
+
+  const update = useMutation({
+    mutationFn: async (body: { alertsEnabled?: boolean; alertEmail?: string }) => (await api.patch(`/sites/${siteId}`, body)).data,
+    onSuccess: async (_d, body) => {
+      await refresh();
+      toast.success(body.alertsEnabled === undefined ? "Alert address saved" : body.alertsEnabled ? "Enquiry alerts on" : "Enquiry alerts off");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const test = useMutation({
+    mutationFn: async () => (await api.post<{ sentTo: string[]; delivered: boolean }>(`/sites/${siteId}/alerts/test`)).data,
+    onSuccess: (r) =>
+      r.delivered
+        ? toast.success(`Test email sent to ${r.sentTo.join(", ")}. Check your spam folder if it doesn't arrive.`)
+        : toast.info(`Email sending isn't set up on this server yet, so the test email for ${r.sentTo.join(", ")} was printed in the API terminal instead.`),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Card title="Enquiry alerts" description="Get an email as soon as someone sends an enquiry from your website. Every enquiry is also kept in Enquiries.">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-50 p-4">
+          <div className="flex items-center gap-3">
+            <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${enabled ? "bg-brand-100 text-brand-700" : "bg-slate-200 text-slate-600"}`}>
+              {enabled ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+            </span>
+            <div>
+              <p className="font-bold">{enabled ? "Alerts on" : "Alerts off"}</p>
+              <p className="text-sm text-slate-500">{enabled ? `Sent to ${email ?? defaultTo}` : "New enquiries only appear in Enquiries."}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-label="Email me about new enquiries"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ alertsEnabled: !enabled })}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? "bg-brand-600" : "bg-slate-300"} disabled:opacity-60`}
+          >
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-6" : "left-1"}`} />
+          </button>
+        </div>
+
+        {enabled && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid && changed) update.mutate({ alertEmail: trimmed });
+            }}
+          >
+            <label className="block space-y-1.5">
+              <span className="label">Send alerts to</span>
+              <input
+                className="input"
+                type="email"
+                maxLength={200}
+                placeholder={me?.email ?? "you@example.com"}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                aria-invalid={!valid}
+              />
+              <span className={`block text-xs ${valid ? "text-slate-500" : "text-rose-600"}`}>
+                {valid ? `Leave empty to use ${defaultTo}. Use a shared inbox like sales@ so the whole team sees them.` : "Enter a valid email or leave it empty"}
+              </span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn" disabled={!changed || !valid || update.isPending}>
+                {update.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save address
+              </button>
+              <button type="button" className="btn-outline" disabled={changed || test.isPending} onClick={() => test.mutate()} title={changed ? "Save the address first" : undefined}>
+                {test.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send a test email
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
     </Card>
   );
 }

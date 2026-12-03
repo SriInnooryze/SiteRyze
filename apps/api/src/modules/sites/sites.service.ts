@@ -12,6 +12,8 @@ const siteSummary = {
   theme: true,
   draftVersionId: true,
   publishedVersionId: true,
+  alertsEnabled: true,
+  alertEmail: true,
   updatedAt: true,
 } as const;
 
@@ -157,7 +159,12 @@ export async function updateSite(auth: AuthContext, siteId: string, input: Updat
   if (input.subdomain && input.subdomain !== site.subdomain) await assertSubdomainFree(input.subdomain, siteId);
   return prisma.site.update({
     where: { id: siteId },
-    data: { ...(input.name ? { name: input.name } : {}), ...(input.subdomain ? { subdomain: input.subdomain } : {}) },
+    data: {
+      ...(input.name ? { name: input.name } : {}),
+      ...(input.subdomain ? { subdomain: input.subdomain } : {}),
+      ...(input.alertsEnabled !== undefined ? { alertsEnabled: input.alertsEnabled } : {}),
+      ...(input.alertEmail !== undefined ? { alertEmail: input.alertEmail || null } : {}),
+    },
     select: siteSummary,
   });
 }

@@ -90,6 +90,10 @@ model Site {
   draftVersionId     String?
   /// What visitors see. The public renderer reads ONLY this.
   publishedVersionId String?
+  /// Email the owner when an enquiry arrives.
+  alertsEnabled      Boolean  @default(true)
+  /// Where alerts go. Null = every owner's sign-in email.
+  alertEmail         String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

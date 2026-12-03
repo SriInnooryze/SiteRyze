@@ -122,6 +122,15 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
   business is taken from the subdomain, not the form. A hidden honeypot field drops bots,
   and each visitor IP may send 5 enquiries per site per 10 minutes (in memory for now;
   needs Redis with more than one server). Owners read them at `/enquiries`.
+- **Enquiry alerts.** Each new enquiry also emails the owner (`modules/enquiries/enquiryAlerts.ts`),
+  with Reply-To set to the visitor so the owner can just reply. Per site, in Site settings:
+  on/off (`Site.alertsEnabled`, on by default), a "send to" address (`Site.alertEmail`; empty =
+  every owner's sign-in email) and "Send a test email". The email is sent after the visitor's
+  request finishes, so a slow or broken mail server never fails or delays an enquiry. Visitor
+  text is HTML-escaped and kept out of the subject's line breaks. Mail goes through
+  `src/mail`: `MAIL_DRIVER="console"` (default) prints emails in the API terminal;
+  `MAIL_DRIVER="smtp"` with `SMTP_URL` and `MAIL_FROM` sends real email through any provider
+  that offers SMTP (Amazon SES, Resend, Brevo, Zoho, Google Workspace…).
 
 - **Editor safety net.** Undo/redo (Ctrl+Z, Ctrl+Y) for every change; typing in one field
   is grouped into one step. Changes autosave 3 seconds after you stop. Autosaves update the
@@ -181,8 +190,9 @@ lives in `prisma/schema.prisma`.
   fill `AiUsage.costEstimate`.
 - Stage 3: chat edits ("make this headline shorter"). They need the AI service, so they wait
   for the AI provider. The visual editor itself is done (`apps/web/src/app/sites/[id]`).
-- Stage 4 production: wildcard DNS and SSL for `*.siteryze.com`, hosting, and email
-  notification of new enquiries (all still open decisions).
+- Stage 4 production: wildcard DNS and SSL for `*.siteryze.com`, hosting, and the email
+  provider for enquiry alerts (alerts are built; pick a provider, set `MAIL_DRIVER="smtp"`,
+  and set up SPF/DKIM for the `MAIL_FROM` domain so alerts don't land in spam).
 - LeadRyze link: confirm the LeadRyze endpoint and auth for fetching a tenant logo, and
   how a SiteRyze business gets linked to its LeadRyze tenant (`crmTenantId`).
 - Open decisions: hosting, storage (S3), Redis, rate limiting.

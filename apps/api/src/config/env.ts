@@ -24,6 +24,12 @@ const envSchema = z.object({
   // Cost limits per business. Drafts per rolling 24 hours, tokens per rolling 30 days.
   AI_DRAFTS_PER_DAY: z.coerce.number().int().min(0).default(5),
   AI_MONTHLY_TOKEN_LIMIT: z.coerce.number().int().min(0).default(200_000),
+  // Email (enquiry alerts). "console" prints emails in this terminal; "smtp" sends them.
+  MAIL_DRIVER: z.enum(["console", "smtp"]).default("console"),
+  // e.g. smtps://USER:PASSWORD@email-smtp.ap-south-1.amazonaws.com:465
+  SMTP_URL: z.string().optional(),
+  // e.g. "SiteRyze <alerts@siteryze.com>". Must be an address the provider lets you send from.
+  MAIL_FROM: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

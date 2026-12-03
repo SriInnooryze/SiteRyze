@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { authOf } from "../../middleware/auth";
+import { sendTestAlert } from "../enquiries/enquiryAlerts";
 import * as sites from "./sites.service";
 
 export async function list(req: Request, res: Response) {
@@ -50,4 +51,8 @@ export async function duplicate(req: Request, res: Response) {
 export async function remove(req: Request, res: Response) {
   await sites.deleteSite(authOf(req), req.params.id, req.body.confirmSubdomain);
   res.status(204).end();
+}
+
+export async function testAlert(req: Request, res: Response) {
+  res.json(await sendTestAlert(authOf(req).businessId, req.params.id));
 }
