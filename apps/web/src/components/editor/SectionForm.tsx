@@ -298,6 +298,58 @@ export function SectionForm({
           </>
         );
       }
+      case "team": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <FactsNote what="people" />
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <TextArea label="Intro (optional)" value={c.intro} max={300} onChange={(intro) => update(s, { intro })} />
+            <ListEditor
+              label="People"
+              items={c.people}
+              max={12}
+              addLabel="Add a person"
+              makeItem={() => ({ name: "", role: "", bio: "", imageId: null })}
+              onChange={(people) => update(s, { people })}
+              renderItem={(person, set) => (
+                <>
+                  <TextInput label="Name" value={person.name} max={80} onChange={(name) => set({ ...person, name })} />
+                  <TextInput label="Role" value={person.role} max={80} onChange={(role) => set({ ...person, role })} />
+                  <TextArea label="Short bio (optional)" value={person.bio} max={300} rows={2} onChange={(bio) => set({ ...person, bio })} />
+                  <ImagePicker label="Photo" value={person.imageId} onChange={(imageId) => set({ ...person, imageId })} />
+                </>
+              )}
+            />
+          </>
+        );
+      }
+      case "steps": {
+        const s = section;
+        const c = s.content;
+        return (
+          <>
+            <TextInput label="Heading" value={c.heading} max={80} onChange={(heading) => update(s, { heading })} />
+            <TextArea label="Intro (optional)" value={c.intro} max={300} onChange={(intro) => update(s, { intro })} />
+            <ListEditor
+              label="Steps"
+              items={c.items}
+              max={8}
+              addLabel="Add a step"
+              makeItem={() => ({ title: "", description: "" })}
+              onChange={(items) => update(s, { items })}
+              renderItem={(item, set) => (
+                <>
+                  <TextInput label="Step" value={item.title} max={80} onChange={(title) => set({ ...item, title })} />
+                  <TextArea label="What happens" value={item.description} max={300} rows={2} onChange={(description) => set({ ...item, description })} />
+                </>
+              )}
+            />
+            <p className="text-xs text-slate-500">Example: “Site visit”, “Detailed quote”, “Installation”, “Handover and support”.</p>
+          </>
+        );
+      }
     }
   }
 }

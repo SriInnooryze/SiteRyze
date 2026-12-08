@@ -145,8 +145,16 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
   current unpublished draft instead of adding a version each time (one version per 10-minute
   editing session); the live version is never changed. "Save" still adds a version on purpose.
 - **Section types.** Banner, Cards, About, Gallery, Key numbers, Testimonials, Pricing, FAQ,
-  Call to action, Location & hours, Enquiry form. Quotes, prices and numbers start empty:
-  the product never invents facts, and empty lists are hidden on the live site.
+  Call to action, Location & hours, Team, Process steps, Enquiry form. Quotes, prices,
+  numbers and people start empty: the product never invents facts, and empty lists are
+  hidden on the live site.
+- **Layouts and styles.** Six starter layouts, one per starting industry in the brief:
+  Industrial supplier, Engineering services, Consulting / IT (B2B); Fitness studio,
+  Training / education, Salon / local services (B2C). Each has 2 or 3 style directions
+  (colours, font, corners and a writing tone), picked when the site is created; the tone
+  becomes the AI draft's starting tone. "Recommended" appears only when the industry typed at
+  sign-up matches a layout (`suggestLayoutKey`). Layouts live in
+  `packages/shared/src/layouts.ts` and are copied to the Layout table by `npm run db:seed`.
 
 - **Custom form fields.** Each enquiry form has its own field list: short text, long text,
   email, phone, number, date, dropdown and checkbox, each with a label, required switch

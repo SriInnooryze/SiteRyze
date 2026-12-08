@@ -139,7 +139,10 @@ function isEmptyList(section: Section): boolean {
     case "testimonials":
     case "faq":
     case "stats":
+    case "steps":
       return section.content.items.length === 0;
+    case "team":
+      return section.content.people.length === 0;
     case "pricing":
       return section.content.plans.length === 0;
     default:
@@ -469,6 +472,70 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 {c.buttonText} →
               </Nav>
             </div>
+          </div>
+        </section>
+      );
+    }
+    case "team": {
+      const c = section.content;
+      return (
+        <section className="py-16 @2xl:py-24">
+          <div className={wrap}>
+            <div className="max-w-2xl">
+              <Eyebrow>Team</Eyebrow>
+              <h2 className="text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+              {c.intro && <p className="mt-3 text-lg text-slate-600">{c.intro}</p>}
+            </div>
+            <div className="mt-10 grid grid-cols-2 gap-5 @3xl:grid-cols-3 @5xl:grid-cols-4">
+              {c.people.length === 0
+                ? [0, 1, 2].map((i) => <div key={i} className="aspect-[3/4] border-2 border-dashed border-slate-200" style={{ borderRadius: "var(--radius)" }} />)
+                : c.people.map((p, i) => (
+                    <figure key={i} className="overflow-hidden bg-slate-50 ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
+                      {p.imageId ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={mediaUrl(p.imageId)} alt={p.name} className="aspect-square w-full object-cover" />
+                      ) : (
+                        <div className="flex aspect-square w-full items-center justify-center text-4xl font-extrabold text-white" style={{ background: "linear-gradient(135deg, var(--accent), var(--primary))" }}>
+                          {p.name.slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                      <figcaption className="p-4">
+                        <span className="block font-bold">{p.name}</span>
+                        {p.role && <span className="block text-sm font-semibold" style={{ color: "var(--accent)" }}>{p.role}</span>}
+                        {p.bio && <span className="mt-2 block text-sm text-slate-600">{p.bio}</span>}
+                      </figcaption>
+                    </figure>
+                  ))}
+            </div>
+          </div>
+        </section>
+      );
+    }
+    case "steps": {
+      const c = section.content;
+      return (
+        <section className="bg-slate-50 py-16 @2xl:py-24">
+          <div className={wrap}>
+            <div className="max-w-2xl">
+              <Eyebrow>How it works</Eyebrow>
+              <h2 className="text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
+              {c.intro && <p className="mt-3 text-lg text-slate-600">{c.intro}</p>}
+            </div>
+            <ol className="mt-10 grid gap-5 @2xl:grid-cols-2 @4xl:grid-cols-4">
+              {(c.items.length ? c.items : [null, null, null, null]).map((step, i) =>
+                step ? (
+                  <li key={i} className="relative bg-white p-6 shadow-sm ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full text-base font-extrabold text-white" style={{ background: "var(--accent)" }}>
+                      {i + 1}
+                    </span>
+                    <h3 className="mt-4 text-lg font-bold">{step.title}</h3>
+                    {step.description && <p className="mt-2 text-slate-600">{step.description}</p>}
+                  </li>
+                ) : (
+                  <li key={i} className="h-36 border-2 border-dashed border-slate-200 bg-white/60" style={{ borderRadius: "var(--radius)" }} />
+                ),
+              )}
+            </ol>
           </div>
         </section>
       );

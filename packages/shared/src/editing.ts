@@ -14,6 +14,8 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   stats: "Key numbers",
   cta: "Call to action",
   location: "Location & hours",
+  team: "Team",
+  steps: "Process steps",
 };
 
 const shortId = () => Math.random().toString(36).slice(2, 8);
@@ -56,6 +58,11 @@ export function newSection(type: SectionType, taken: Iterable<string>): Section 
       return { type, id, content: { heading: "Ready to get started?", text: "", buttonText: "Contact us", buttonPage: "/contact", placeholder: true } };
     case "location":
       return { type, id, content: { heading: "Visit us", address: "", phone: "", email: "", hours: [], placeholder: true } };
+    // Real people are facts: start with nobody.
+    case "team":
+      return { type, id, content: { heading: "Meet the team", intro: "", people: [], placeholder: true } };
+    case "steps":
+      return { type, id, content: { heading: "How it works", intro: "", items: [], placeholder: true } };
   }
 }
 

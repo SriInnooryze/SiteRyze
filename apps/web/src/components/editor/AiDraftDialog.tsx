@@ -22,7 +22,20 @@ export const useAiStatus = () => useQuery({ queryKey: ["ai-status"], queryFn: as
  * Asks the owner about their business, then has the AI write the site's text.
  * The result is handed back to the editor unsaved, as one undoable change.
  */
-export function AiDraftDialog({ siteId, content, onDraft, onClose }: { siteId: string; content: SiteContent; onDraft: (r: AiDraftResult) => void; onClose: () => void }) {
+export function AiDraftDialog({
+  siteId,
+  content,
+  initialTone,
+  onDraft,
+  onClose,
+}: {
+  siteId: string;
+  content: SiteContent;
+  /** From the style picked for a new site; wins over the tone saved last time. */
+  initialTone?: BusinessFacts["tone"];
+  onDraft: (r: AiDraftResult) => void;
+  onClose: () => void;
+}) {
   const business = useQuery({ queryKey: ["business"], queryFn: async () => (await api.get<BusinessInfo>("/business")).data });
   const status = useAiStatus();
   const { refetch: refetchStatus } = status;
@@ -37,8 +50,8 @@ export function AiDraftDialog({ siteId, content, onDraft, onClose }: { siteId: s
 
   // Pre-fill with the answers given last time.
   useEffect(() => {
-    if (business.data && !facts) setFacts({ ...emptyFacts(), ...business.data.facts });
-  }, [business.data, facts]);
+    if (business.data && !facts) setFacts({ ...emptyFacts(), ...business.data.facts, ...(initialTone ? { tone: initialTone } : {}) });
+  }, [business.data, facts, initialTone]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();

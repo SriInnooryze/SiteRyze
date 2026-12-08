@@ -13,6 +13,7 @@ export async function listLayouts(type?: "B2B" | "B2C") {
       description: def.description,
       styleTags: def.styleTags,
       theme: def.theme,
+      directions: def.directions ?? [],
       pages: def.pages.map((p) => p.title),
     };
   });

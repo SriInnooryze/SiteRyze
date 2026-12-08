@@ -16,7 +16,7 @@ function firstText(page: Page): string {
   for (const s of page.sections) {
     if (s.content.placeholder) continue;
     if (s.type === "hero" && s.content.text) return s.content.text;
-    if ((s.type === "services" || s.type === "faq" || s.type === "pricing") && s.content.intro) return s.content.intro;
+    if ((s.type === "services" || s.type === "faq" || s.type === "pricing" || s.type === "steps" || s.type === "team") && s.content.intro) return s.content.intro;
     if (s.type === "about" && s.content.text) return s.content.text;
   }
   return "";

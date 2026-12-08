@@ -17,6 +17,8 @@ export const createSiteSchema = z.object({
   name: z.string().trim().min(1).max(100),
   subdomain: subdomainSchema,
   layoutKey: z.string().min(1).max(60),
+  /** One of the layout's style directions; the first is used if left out. */
+  directionKey: z.string().min(1).max(40).optional(),
 });
 
 export const saveDraftSchema = z.object({

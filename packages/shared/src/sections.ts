@@ -162,6 +162,39 @@ export const locationSection = z.object({
   }),
 });
 
+/** People: coaches, trainers, engineers, partners. Real people are facts, so the starter is empty. */
+export const teamSection = z.object({
+  type: z.literal("team"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    intro: text(300),
+    people: z
+      .array(
+        z.object({
+          name: text(80).min(1, "Can't be empty"),
+          role: text(80),
+          bio: text(300),
+          imageId: z.string().max(40).nullable().optional(),
+        }),
+      )
+      .max(12),
+    placeholder,
+  }),
+});
+
+/** How working together goes, as numbered steps: "1 Visit, 2 Quote, 3 Install". */
+export const stepsSection = z.object({
+  type: z.literal("steps"),
+  id: sectionId,
+  content: z.object({
+    heading,
+    intro: text(300),
+    items: z.array(z.object({ title: text(80).min(1, "Can't be empty"), description: text(300) })).max(8),
+    placeholder,
+  }),
+});
+
 export const sectionSchema = z.discriminatedUnion("type", [
   heroSection,
   servicesSection,
@@ -174,9 +207,11 @@ export const sectionSchema = z.discriminatedUnion("type", [
   statsSection,
   ctaSection,
   locationSection,
+  teamSection,
+  stepsSection,
 ]);
 
-export const SECTION_TYPES = ["hero", "services", "about", "gallery", "stats", "testimonials", "pricing", "faq", "cta", "location", "enquiryForm"] as const;
+export const SECTION_TYPES = ["hero", "services", "about", "gallery", "stats", "testimonials", "pricing", "faq", "cta", "location", "team", "steps", "enquiryForm"] as const;
 
 /** Page addresses the platform uses itself (API calls, live-site route, Next.js assets). */
 export const RESERVED_SLUGS = ["/api", "/s", "/_next"];

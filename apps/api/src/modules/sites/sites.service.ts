@@ -1,4 +1,4 @@
-import { buildInitialContent, normalizeContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
+import { buildInitialContent, directionFor, normalizeContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
@@ -32,6 +32,10 @@ export async function createSite(auth: AuthContext, input: CreateSiteInput) {
   const layout = await prisma.layout.findUnique({ where: { key: input.layoutKey } });
   if (!layout) throw badRequest("Unknown layout", "UNKNOWN_LAYOUT");
   const definition = layout.definition as unknown as LayoutDefinition;
+  if (input.directionKey && !definition.directions?.some((d) => d.key === input.directionKey)) {
+    throw badRequest("Unknown style for this layout", "UNKNOWN_DIRECTION");
+  }
+  const theme = directionFor(definition, input.directionKey)?.theme ?? definition.theme;
 
   const business = await prisma.business.findUniqueOrThrow({ where: { id: auth.businessId }, select: { name: true } });
   const content = siteContentSchema.parse(buildInitialContent(definition, business.name));
@@ -45,7 +49,7 @@ export async function createSite(auth: AuthContext, input: CreateSiteInput) {
         name: input.name,
         subdomain: input.subdomain,
         layoutKey: layout.key,
-        theme: definition.theme,
+        theme,
       },
     });
     const version = await tx.siteVersion.create({

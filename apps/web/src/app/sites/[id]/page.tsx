@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AI_TONES,
   MAX_PAGES,
   RESERVED_SLUGS,
   SECTION_TYPES,
@@ -13,6 +14,7 @@ import {
   newSection,
   siteContentSchema,
   themeSchema,
+  type BusinessFacts,
   type Page,
   type Section,
   type SectionType,
@@ -72,14 +74,19 @@ function Editor() {
   const [newPageTitle, setNewPageTitle] = useState("");
   const aiStatus = useAiStatus();
   const [aiOpen, setAiOpen] = useState(false);
+  /** Tone of the style picked when the site was created; the AI draft starts with it. */
+  const [aiTone, setAiTone] = useState<BusinessFacts["tone"] | undefined>(undefined);
   const [aiNote, setAiNote] = useState<Pick<AiDraftResult, "skipped" | "practice"> | null>(null);
 
   // New sites arrive with ?draft=1 when the owner asked for an AI first draft.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("draft") !== "1") return;
+    const tone = params.get("tone");
+    if (tone && (AI_TONES as readonly string[]).includes(tone)) setAiTone(tone as BusinessFacts["tone"]);
     setAiOpen(true);
     params.delete("draft");
+    params.delete("tone");
     const rest = params.toString();
     window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
   }, []);
@@ -462,7 +469,7 @@ function Editor() {
         </div>
       )}
 
-      {aiOpen && <AiDraftDialog siteId={site.id} content={cleaned(content)} onDraft={applyAiDraft} onClose={() => setAiOpen(false)} />}
+      {aiOpen && <AiDraftDialog siteId={site.id} content={cleaned(content)} initialTone={aiTone} onDraft={applyAiDraft} onClose={() => setAiOpen(false)} />}
 
       <div className="grid min-h-0 flex-1 grid-cols-[288px_1fr_360px]">
         {/* Left sidebar */}
