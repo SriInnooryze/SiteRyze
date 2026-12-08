@@ -131,6 +131,14 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
   `src/mail`: `MAIL_DRIVER="console"` (default) prints emails in the API terminal;
   `MAIL_DRIVER="smtp"` with `SMTP_URL` and `MAIL_FROM` sends real email through any provider
   that offers SMTP (Amazon SES, Resend, Brevo, Zoho, Google Workspace…).
+- **Password reset.** "Forgot password?" on the login page emails a link
+  (`modules/auth/passwordReset.ts`). The answer is the same whether or not the email has an
+  account, and the email is sent after the response. The link's token is random, stored only
+  as a SHA-256 hash, works once for 30 minutes, and asking again cancels older links. It sits
+  in the URL fragment (`/reset-password#token=...`), so it never reaches a server log or a
+  Referer header, and the page removes it from the address bar. Saving a new password revokes
+  every refresh token (signed out everywhere) and signs the owner in. Limits: 3 emails per
+  address and 10 requests per IP per hour (in memory, like the enquiry limit).
 
 - **Editor safety net.** Undo/redo (Ctrl+Z, Ctrl+Y) for every change; typing in one field
   is grouped into one step. Changes autosave 3 seconds after you stop. Autosaves update the

@@ -49,7 +49,12 @@ export default function LoginPage() {
           <input name="email" type="email" required className="input" autoComplete="email" placeholder="you@company.com" />
         </label>
         <label className="block space-y-1.5">
-          <span className="label">Password</span>
+          <span className="flex items-center justify-between">
+            <span className="label">Password</span>
+            <Link href="/forgot-password" className="text-xs font-semibold text-brand-700 hover:underline">
+              Forgot password?
+            </Link>
+          </span>
           <input name="password" type="password" required className="input" autoComplete="current-password" />
         </label>
         <FormError message={error} />

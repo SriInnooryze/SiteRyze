@@ -3,6 +3,7 @@ import { env } from "../../config/env";
 import { AppError, unauthorized } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import { hashToken, newRefreshToken, signAccessToken } from "../../lib/tokens";
+import * as passwordReset from "./passwordReset";
 import type { LoginInput, RegisterInput } from "./auth.validation";
 
 type UserRow = { id: string; businessId: string; role: "OWNER" | "EDITOR" };
@@ -83,3 +84,9 @@ export async function logout(token: string | undefined) {
 }
 
 export const me = (userId: string) => sessionFor(userId);
+
+/** After a reset every old session is gone, so this signs the owner straight in. */
+export async function resetPassword(token: string, password: string) {
+  const user = await passwordReset.resetPassword(token, password);
+  return { ...(await issueTokens(user)), ...(await sessionFor(user.id)) };
+}

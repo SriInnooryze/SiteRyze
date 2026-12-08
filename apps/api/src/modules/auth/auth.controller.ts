@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { env, isProd } from "../../config/env";
 import { authOf } from "../../middleware/auth";
 import * as authService from "./auth.service";
+import * as passwordReset from "./passwordReset";
 
 export const REFRESH_COOKIE = "sr_refresh";
 
@@ -38,6 +39,19 @@ export async function logout(req: Request, res: Response) {
   await authService.logout(req.cookies?.[REFRESH_COOKIE]);
   res.clearCookie(REFRESH_COOKIE, { path: "/api/auth" });
   res.status(204).end();
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  passwordReset.requestReset(req.body.email, req.ip ?? "unknown");
+  res.json({ ok: true });
+}
+
+export async function checkResetToken(req: Request, res: Response) {
+  res.json(await passwordReset.checkResetToken(req.body.token));
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  sendSession(res, await authService.resetPassword(req.body.token, req.body.password));
 }
 
 export async function me(req: Request, res: Response) {
