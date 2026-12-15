@@ -13,7 +13,8 @@ export interface SiteDetail {
     /** Null = the owners' sign-in emails. */
     alertEmail: string | null;
   };
-  draft: { id: string; content: SiteContent; createdAt: string } | null;
+  /** savedAt changes on every save; publishing sends it back to prove what was reviewed. */
+  draft: { id: string; content: SiteContent; createdAt: string; savedAt: string } | null;
   logoMediaId: string | null;
 }
 

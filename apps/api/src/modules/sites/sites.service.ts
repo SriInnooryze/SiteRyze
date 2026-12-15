@@ -2,7 +2,7 @@ import { buildInitialContent, directionFor, normalizeContent, siteContentSchema,
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
-import { subdomainSchema, type CreateSiteInput, type DuplicateSiteInput, type SaveDraftInput, type UpdateSiteInput } from "./sites.validation";
+import { subdomainSchema, type CreateSiteInput, type DuplicateSiteInput, type PublishInput, type SaveDraftInput, type UpdateSiteInput } from "./sites.validation";
 
 const siteSummary = {
   id: true,
@@ -62,11 +62,16 @@ export async function createSite(auth: AuthContext, input: CreateSiteInput) {
 export async function getSite(businessId: string, siteId: string) {
   const site = await findOwnSite(businessId, siteId);
   const draft = site.draftVersionId
-    ? await prisma.siteVersion.findFirst({ where: { id: site.draftVersionId, businessId }, select: { id: true, content: true, createdAt: true } })
+    ? await prisma.siteVersion.findFirst({ where: { id: site.draftVersionId, businessId }, select: { id: true, content: true, createdAt: true, updatedAt: true } })
     : null;
   const business = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { logoMediaId: true } });
   // Older drafts may use previous content shapes; the editor always gets the current one.
-  return { site, draft: draft && { ...draft, content: normalizeContent(draft.content) }, logoMediaId: business.logoMediaId };
+  return {
+    site,
+    // savedAt goes back with "Publish", proving the owner approved this exact text.
+    draft: draft && { id: draft.id, createdAt: draft.createdAt, savedAt: draft.updatedAt, content: normalizeContent(draft.content) },
+    logoMediaId: business.logoMediaId,
+  };
 }
 
 /** Each save is a new immutable version; the draft pointer moves to it. */
@@ -107,12 +112,17 @@ export async function saveDraft(auth: AuthContext, siteId: string, input: SaveDr
 
 export async function listVersions(businessId: string, siteId: string) {
   await findOwnSite(businessId, siteId);
-  return prisma.siteVersion.findMany({
+  const versions = await prisma.siteVersion.findMany({
     where: { siteId, businessId },
-    select: { id: true, status: true, createdAt: true, createdById: true },
+    select: { id: true, status: true, createdAt: true, createdById: true, approvedAt: true, approvedById: true },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
+  // Names of the people who approved, from this business only.
+  const ids = [...new Set(versions.map((v) => v.approvedById).filter((x): x is string => Boolean(x)))];
+  const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids }, businessId }, select: { id: true, name: true } }) : [];
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  return versions.map(({ approvedById, ...v }) => ({ ...v, approvedBy: approvedById ? (nameOf.get(approvedById) ?? null) : null }));
 }
 
 /** One saved version's content, so the editor can restore it as a new draft. */
@@ -126,14 +136,30 @@ export async function getVersion(businessId: string, siteId: string, versionId: 
   return { ...version, content: normalizeContent(version.content) };
 }
 
-/** Publishing only moves a pointer. Nothing is copied, so a draft can never leak. */
-export async function publish(auth: AuthContext, siteId: string) {
+const DRAFT_CHANGED = () =>
+  new AppError(409, "DRAFT_CHANGED", "Your draft changed after you reviewed it (maybe in another tab). Review it again, then publish.");
+
+/**
+ * Publishing only moves a pointer. Nothing is copied, so a draft can never leak.
+ * It goes live only if it is still exactly the draft the owner reviewed and approved;
+ * who approved it, and when, is kept on the version.
+ */
+export async function publish(auth: AuthContext, siteId: string, input: PublishInput) {
   const site = await findOwnSite(auth.businessId, siteId);
   if (!site.draftVersionId) throw badRequest("Nothing to publish");
-  const versionId = site.draftVersionId;
+  if (site.draftVersionId !== input.versionId) throw DRAFT_CHANGED();
+  const savedAt = new Date(input.savedAt);
   return prisma.$transaction(async (tx) => {
-    await tx.siteVersion.update({ where: { id: versionId }, data: { status: "PUBLISHED" } });
-    return tx.site.update({ where: { id: siteId }, data: { publishedVersionId: versionId }, select: siteSummary });
+    // Conditional on savedAt: an autosave landing between review and publish makes this match nothing.
+    const approved = await tx.siteVersion.updateMany({
+      where: { id: input.versionId, siteId, businessId: auth.businessId, updatedAt: savedAt },
+      data: { status: "PUBLISHED", approvedById: auth.userId, approvedAt: new Date() },
+    });
+    if (approved.count !== 1) throw DRAFT_CHANGED();
+    // Also conditional, so a newer draft saved meanwhile is never skipped over.
+    const moved = await tx.site.updateMany({ where: { id: siteId, draftVersionId: input.versionId }, data: { publishedVersionId: input.versionId } });
+    if (moved.count !== 1) throw DRAFT_CHANGED();
+    return tx.site.findUniqueOrThrow({ where: { id: siteId }, select: siteSummary });
   });
 }
 

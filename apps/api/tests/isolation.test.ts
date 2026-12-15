@@ -2,6 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { setCrmClient } from "../src/integrations/leadryze";
+import { approveAndPublish } from "./helpers";
 import { prisma } from "../src/lib/prisma";
 
 /**
@@ -84,7 +85,7 @@ describe("business isolation", () => {
   it("B cannot read, edit, list versions of, or publish A's site", async () => {
     expect((await request(app).get(`/api/sites/${siteA}`).set(auth(b.token))).status).toBe(404);
     expect((await request(app).get(`/api/sites/${siteA}/versions`).set(auth(b.token))).status).toBe(404);
-    expect((await request(app).post(`/api/sites/${siteA}/publish`).set(auth(b.token))).status).toBe(404);
+    expect((await request(app).post(`/api/sites/${siteA}/publish`).set(auth(b.token)).send({ versionId: "x", savedAt: new Date().toISOString(), approved: true })).status).toBe(404);
 
     const own = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
     const save = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(b.token)).send({ content: own.body.draft.content });
@@ -129,7 +130,7 @@ describe("drafts and publishing", () => {
     const content = structuredClone(own.body.draft.content);
     content.pages[0].sections[0].content.title = "Version one";
     await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content }).expect(200);
-    await request(app).post(`/api/sites/${siteA}/publish`).set(auth(a.token)).expect(200);
+    expect((await approveAndPublish(app, siteA, a.token)).status).toBe(200);
 
     content.pages[0].sections[0].content.title = "Unpublished edit";
     await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content }).expect(200);
@@ -354,7 +355,7 @@ describe("autosave", () => {
   });
 
   it("never edits the live version: autosave after publish starts a new draft", async () => {
-    await request(app).post(`/api/sites/${siteA}/publish`).set(auth(a.token)).expect(200);
+    expect((await approveAndPublish(app, siteA, a.token)).status).toBe(200);
     const live = (await request(app).get("/api/public/sites/alpha-pumps")).body.content.pages[0].sections[0].content.title;
     const before = await versionCount();
     const { content } = await current();
@@ -406,7 +407,7 @@ describe("custom form fields", () => {
     contact.sections = contact.sections.map((s: { type: string; content: object }) => (s.type === "enquiryForm" ? { ...s, content: { ...s.content, fields } } : s));
     const saved = await request(app).put(`/api/sites/${siteA}/draft`).set(auth(a.token)).send({ content });
     if (saved.status !== 200) return saved;
-    return request(app).post(`/api/sites/${siteA}/publish`).set(auth(a.token));
+    return approveAndPublish(app, siteA, a.token);
   }
   const submit = (values: object) =>
     request(app).post("/api/public/sites/alpha-pumps/enquiries").set("X-Forwarded-For", "192.0.2.50").send({ formId: "contact-enquiry", values });

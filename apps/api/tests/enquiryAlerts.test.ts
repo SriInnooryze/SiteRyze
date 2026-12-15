@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
+import { approveAndPublish } from "./helpers";
 import { prisma } from "../src/lib/prisma";
 import { setMailer, type Mail, type Mailer } from "../src/mail";
 
@@ -52,7 +53,7 @@ beforeAll(async () => {
   ownerB = await signUp("alerts-b");
   const site = await request(app).post("/api/sites").set(auth(ownerA)).send({ name: "Alerts A", subdomain: "alerts-a", layoutKey: "industrial-supplier" });
   siteA = site.body.id;
-  expect((await request(app).post(`/api/sites/${siteA}/publish`).set(auth(ownerA))).status).toBe(200);
+  expect((await approveAndPublish(app, siteA, ownerA)).status).toBe(200);
 });
 
 beforeEach(() => {

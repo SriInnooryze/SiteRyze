@@ -140,6 +140,15 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
   every refresh token (signed out everywhere) and signs the owner in. Limits: 3 emails per
   address and 10 requests per IP per hour (in memory, like the enquiry limit).
 
+- **Review and publish.** "Publish" (in the editor, or from Site settings) saves, then opens a
+  review: what each page shows, which sections stay hidden until filled in, and notes worth a
+  look (no enquiry form, an empty page, little text for Google). Nothing there blocks
+  publishing; the owner's approval does. They tick "I've read every page", plus "these facts
+  are true" when testimonials, key numbers, pricing, team or location are visible
+  (`reviewSite` in `packages/shared/src/review.ts`). `POST /api/sites/:id/publish` needs
+  `{ versionId, savedAt, approved: true }` and publishes only if the draft is still exactly
+  that one; an autosave or newer save in between returns 409 `DRAFT_CHANGED`. Who approved
+  and when is stored on the version and shown in History.
 - **Editor safety net.** Undo/redo (Ctrl+Z, Ctrl+Y) for every change; typing in one field
   is grouped into one step. Changes autosave 3 seconds after you stop. Autosaves update the
   current unpublished draft instead of adding a version each time (one version per 10-minute

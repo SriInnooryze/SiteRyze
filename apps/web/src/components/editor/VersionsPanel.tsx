@@ -2,7 +2,7 @@
 
 import type { SiteContent } from "@siteryze/shared";
 import { useQuery } from "@tanstack/react-query";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, ShieldCheck } from "lucide-react";
 import { toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
 
@@ -10,6 +10,9 @@ interface VersionRow {
   id: string;
   status: "DRAFT" | "PUBLISHED";
   createdAt: string;
+  /** Set when the owner approved this version in "Review and publish". */
+  approvedAt: string | null;
+  approvedBy: string | null;
 }
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -57,6 +60,11 @@ export function VersionsPanel({
                     {live && <span className="badge-live">Live</span>}
                     {current && <span className="badge-brand">Current draft</span>}
                   </p>
+                  {v.approvedAt && (
+                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                      <ShieldCheck className="h-3 w-3 text-emerald-600" /> Approved by {v.approvedBy ?? "a former team member"}, {when(v.approvedAt)}
+                    </p>
+                  )}
                 </div>
                 {!current && (
                   <button type="button" className="btn-outline btn-sm opacity-70 group-hover:opacity-100" onClick={() => restore(v.id)}>

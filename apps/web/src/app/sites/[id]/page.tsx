@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiDraftDialog, useAiStatus } from "@/components/editor/AiDraftDialog";
+import { PublishReviewDialog } from "@/components/editor/PublishReviewDialog";
 import { PageSettings, SectionForm } from "@/components/editor/SectionForm";
 import { ThemePanel } from "@/components/editor/ThemePanel";
 import { VersionsPanel } from "@/components/editor/VersionsPanel";
@@ -77,10 +78,20 @@ function Editor() {
   /** Tone of the style picked when the site was created; the AI draft starts with it. */
   const [aiTone, setAiTone] = useState<BusinessFacts["tone"] | undefined>(undefined);
   const [aiNote, setAiNote] = useState<Pick<AiDraftResult, "skipped" | "practice"> | null>(null);
+  /** The saved draft the owner is reviewing; only this exact version can be published. */
+  const [review, setReview] = useState<{ versionId: string; savedAt: string } | null>(null);
+  /** Site settings sends owners here with ?publish=1 so publishing always goes through review. */
+  const [reviewOnLoad, setReviewOnLoad] = useState(false);
 
   // New sites arrive with ?draft=1 when the owner asked for an AI first draft.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("publish") === "1") {
+      setReviewOnLoad(true);
+      params.delete("publish");
+      const rest = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    }
     if (params.get("draft") !== "1") return;
     const tone = params.get("tone");
     if (tone && (AI_TONES as readonly string[]).includes(tone)) setAiTone(tone as BusinessFacts["tone"]);
@@ -196,6 +207,15 @@ function Editor() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Opened from Site settings' "Publish": start the review once the draft has loaded.
+  const openReviewRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    if (reviewOnLoad && content) {
+      setReviewOnLoad(false);
+      void openReviewRef.current();
+    }
+  }, [reviewOnLoad, content]);
+
   if (detail.isLoading || (detail.data?.draft && !content)) return <FullPageSpinner label="Opening the editor…" />;
   if (detail.error) return <p className="p-8 text-sm text-rose-600">{errorMessage(detail.error)}</p>;
   if (!detail.data || !content || !theme) return <p className="p-8 text-sm text-slate-500">This site has no draft yet.</p>;
@@ -259,18 +279,41 @@ function Editor() {
     if (selectedId === sectionId) setSelectedId(null);
   }
 
-  async function publish() {
+  /** Save any changes, then show the review of that saved draft. */
+  async function openReview() {
     if (dirty && !(await save())) return;
+    const fresh = (await detail.refetch()).data;
+    if (!fresh?.draft) {
+      toast.error("Couldn't load your draft. Try again.");
+      return;
+    }
+    setContent(fresh.draft.content);
+    setReview({ versionId: fresh.draft.id, savedAt: fresh.draft.savedAt });
+  }
+  openReviewRef.current = openReview;
+
+  /** Publishes exactly the reviewed draft; the API refuses if it changed since. */
+  async function publish() {
+    if (!review) return;
     setBusy("publishing");
     try {
-      await api.post(`/sites/${id}/publish`);
-      await Promise.all([qc.invalidateQueries({ queryKey: ["site", id] }), qc.invalidateQueries({ queryKey: ["versions", id] }), qc.invalidateQueries({ queryKey: ["sites"] })]);
-      toast.success("Published! Your changes are live.");
+      await api.post(`/sites/${id}/publish`, { ...review, approved: true });
+      setReview(null);
+      toast.success("Approved and published! Your changes are live.");
     } catch (err) {
+      setReview(null);
       toast.error(errorMessage(err));
     } finally {
       setBusy("");
+      await Promise.all([qc.invalidateQueries({ queryKey: ["site", id] }), qc.invalidateQueries({ queryKey: ["versions", id] }), qc.invalidateQueries({ queryKey: ["sites"] })]);
     }
+  }
+
+  function goTo(pageSlug: string, sectionId?: string) {
+    setReview(null);
+    setSlug(pageSlug);
+    setSelectedId(sectionId ?? null);
+    setTab("sections");
   }
 
   function restore(restored: SiteContent) {
@@ -415,9 +458,9 @@ function Editor() {
             {busy === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span className="hidden sm:inline">Save</span>
           </button>
-          <button className="btn py-2" disabled={isLive || busy !== ""} onClick={publish}>
+          <button className="btn py-2" disabled={isLive || busy !== ""} onClick={() => void openReview()} title="Review what goes live, approve it, then publish">
             {busy === "publishing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
-            {dirty ? "Save & publish" : "Publish"}
+            Publish
           </button>
         </div>
       </header>
@@ -469,6 +512,18 @@ function Editor() {
         </div>
       )}
 
+      {review && (
+        <PublishReviewDialog
+          siteName={site.name}
+          subdomain={site.subdomain}
+          content={content}
+          logoMediaId={logoMediaId}
+          busy={busy === "publishing"}
+          onPublish={() => void publish()}
+          onGoTo={goTo}
+          onClose={() => setReview(null)}
+        />
+      )}
       {aiOpen && <AiDraftDialog siteId={site.id} content={cleaned(content)} initialTone={aiTone} onDraft={applyAiDraft} onClose={() => setAiOpen(false)} />}
 
       <div className="grid min-h-0 flex-1 grid-cols-[288px_1fr_360px]">

@@ -28,7 +28,7 @@ export async function version(req: Request, res: Response) {
 }
 
 export async function publish(req: Request, res: Response) {
-  res.json(await sites.publish(authOf(req), req.params.id));
+  res.json(await sites.publish(authOf(req), req.params.id, req.body));
 }
 
 export async function checkAddress(req: Request, res: Response) {

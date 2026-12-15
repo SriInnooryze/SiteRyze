@@ -1,4 +1,4 @@
-import type { Page, Section } from "@siteryze/shared";
+import { showsOnLiveSite, type Page, type Section } from "@siteryze/shared";
 import type { CSSProperties, ReactNode } from "react";
 import { mediaUrl } from "@/lib/media";
 import { EnquiryForm } from "./EnquiryForm";
@@ -133,27 +133,10 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
 
 type NavComponent = (props: { slug: string; className: string; style?: CSSProperties; children: ReactNode }) => ReactNode;
 
-/** True for list-based sections that have nothing in them yet. */
-function isEmptyList(section: Section): boolean {
-  switch (section.type) {
-    case "testimonials":
-    case "faq":
-    case "stats":
-    case "steps":
-      return section.content.items.length === 0;
-    case "team":
-      return section.content.people.length === 0;
-    case "pricing":
-      return section.content.plans.length === 0;
-    default:
-      return false;
-  }
-}
-
 function SectionView({ section, mode, subdomain, Nav }: { section: Section; mode: RenderMode; subdomain?: string; Nav: NavComponent }) {
   const isPlaceholder = Boolean(section.content.placeholder);
-  // Unfinished content never goes live, and neither does an empty quote/price/FAQ list.
-  if (mode === "public" && (isPlaceholder || isEmptyList(section))) return null;
+  // Unfinished content and empty quote/price/FAQ lists never go live (the same rule "Review and publish" uses).
+  if (mode === "public" && !showsOnLiveSite(section)) return null;
 
   const body = renderSection(section, subdomain, Nav);
   if (!isPlaceholder) return body;

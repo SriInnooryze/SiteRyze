@@ -119,16 +119,21 @@ model Site {
 
 /// Immutable snapshot of the whole site's pages. Every save creates a new one.
 model SiteVersion {
-  id          String        @id @default(cuid())
-  siteId      String
-  site        Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  businessId  String
-  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  status      VersionStatus @default(DRAFT)
+  id           String        @id @default(cuid())
+  siteId       String
+  site         Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  businessId   String
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status       VersionStatus @default(DRAFT)
   /// { pages: Page[] } validated by siteContentSchema in @siteryze/shared
-  content     Json
-  createdById String?
-  createdAt   DateTime      @default(now())
+  content      Json
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  /// Changes when an autosave rewrites this draft, so an approval covers exactly the text reviewed.
+  updatedAt    DateTime      @default(now()) @updatedAt
+  /// Who confirmed they had read this version before it went live, and when.
+  approvedById String?
+  approvedAt   DateTime?
 
   @@index([siteId, createdAt])
   @@index([businessId])
@@ -163,11 +168,11 @@ model Media {
 
 /// Created by the public enquiry form (Stage 4).
 model Enquiry {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   businessId String
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
   siteId     String
-  site       Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  site       Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
   name       String?
   email      String?
   phone      String?
@@ -177,7 +182,7 @@ model Enquiry {
   answers    Json?
   /// Set when the owner opens it in the inbox. Null = unread.
   readAt     DateTime?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 
   @@index([businessId, createdAt])
 }

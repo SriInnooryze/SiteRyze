@@ -249,14 +249,6 @@ function EnquiryAlerts({ siteId, enabled, email }: { siteId: string; enabled: bo
 
 function Publishing({ siteId, subdomain, live, hasDraft, upToDate }: { siteId: string; subdomain: string; live: boolean; hasDraft: boolean; upToDate: boolean }) {
   const refresh = useRefresh(siteId);
-  const publish = useMutation({
-    mutationFn: () => api.post(`/sites/${siteId}/publish`),
-    onSuccess: async () => {
-      await refresh();
-      toast.success("Published! Your site is live.");
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
   const unpublish = useMutation({
     mutationFn: async () => {
       const ok = await confirmDialog({
@@ -296,9 +288,10 @@ function Publishing({ siteId, subdomain, live, hasDraft, upToDate }: { siteId: s
         </div>
         <div className="flex gap-2">
           {(!live || !upToDate) && (
-            <button className="btn py-2" disabled={!hasDraft || publish.isPending} onClick={() => publish.mutate()}>
-              {publish.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />} Publish
-            </button>
+            // Publishing always goes through "Review and publish" in the editor.
+            <Link href={hasDraft ? `/sites/${siteId}?publish=1` : `/sites/${siteId}`} className="btn py-2" aria-disabled={!hasDraft}>
+              <Rocket className="h-4 w-4" /> Review &amp; publish
+            </Link>
           )}
           {live && (
             <button className="btn-outline py-2" disabled={unpublish.isPending} onClick={() => unpublish.mutate()}>

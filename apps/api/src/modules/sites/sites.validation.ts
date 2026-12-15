@@ -28,6 +28,17 @@ export const saveDraftSchema = z.object({
   autosave: z.boolean().optional(),
 });
 
+/**
+ * Publishing names the exact draft the owner reviewed (its id and when it was last saved)
+ * and their confirmation that they read it. If the draft changed since, nothing goes live.
+ */
+export const publishSchema = z.object({
+  versionId: z.string().min(1).max(40),
+  savedAt: z.string().datetime(),
+  approved: z.literal(true, "Confirm you have read the site before publishing"),
+});
+
+export type PublishInput = z.infer<typeof publishSchema>;
 export type CreateSiteInput = z.infer<typeof createSiteSchema>;
 export type SaveDraftInput = z.infer<typeof saveDraftSchema>;
 

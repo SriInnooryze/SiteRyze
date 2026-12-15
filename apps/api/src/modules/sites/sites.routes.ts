@@ -3,7 +3,7 @@ import { asyncHandler } from "../../lib/asyncHandler";
 import { requireAuth } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import * as controller from "./sites.controller";
-import { addressCheckQuery, createSiteSchema, deleteSiteSchema, duplicateSiteSchema, saveDraftSchema, siteIdParams, updateSiteSchema, versionParams } from "./sites.validation";
+import { addressCheckQuery, createSiteSchema, deleteSiteSchema, duplicateSiteSchema, publishSchema, saveDraftSchema, siteIdParams, updateSiteSchema, versionParams } from "./sites.validation";
 
 export const siteRoutes = Router();
 siteRoutes.use(requireAuth);
@@ -18,7 +18,7 @@ siteRoutes.delete("/:id", validate({ params: siteIdParams, body: deleteSiteSchem
 siteRoutes.put("/:id/draft", validate({ params: siteIdParams, body: saveDraftSchema }), asyncHandler(controller.saveDraft));
 siteRoutes.get("/:id/versions", validate({ params: siteIdParams }), asyncHandler(controller.versions));
 siteRoutes.get("/:id/versions/:versionId", validate({ params: versionParams }), asyncHandler(controller.version));
-siteRoutes.post("/:id/publish", validate({ params: siteIdParams }), asyncHandler(controller.publish));
+siteRoutes.post("/:id/publish", validate({ params: siteIdParams, body: publishSchema }), asyncHandler(controller.publish));
 siteRoutes.post("/:id/unpublish", validate({ params: siteIdParams }), asyncHandler(controller.unpublish));
 siteRoutes.post("/:id/alerts/test", validate({ params: siteIdParams }), asyncHandler(controller.testAlert));
 siteRoutes.post("/:id/duplicate", validate({ params: siteIdParams, body: duplicateSiteSchema }), asyncHandler(controller.duplicate));
