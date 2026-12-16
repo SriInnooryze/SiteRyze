@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 font-sans text-ink antialiased;
+    @apply bg-canvas font-sans text-ink antialiased;
   }
   h1,
   h2,
@@ -17,16 +17,16 @@
 }
 
 @layer components {
-  /* Brand gradient used for the logo mark, primary buttons and highlights */
+  /* LeadRyze's teal: one hue, light to slightly lighter, for the logo mark and key highlights */
   .brand-gradient {
-    @apply bg-gradient-to-r from-brand-600 via-fuchsia-500 to-orange-400;
+    @apply bg-gradient-to-r from-brand-600 to-brand-400;
   }
   .brand-text {
-    @apply bg-gradient-to-r from-brand-600 via-fuchsia-500 to-orange-500 bg-clip-text text-transparent;
+    @apply text-brand-600;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white shadow-glow transition hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:brightness-100;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-brand-400 px-4 py-2.5 text-sm font-bold text-white shadow-glow transition hover:brightness-105 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:brightness-100;
   }
   .btn-outline {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-700 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:text-slate-700;
@@ -49,7 +49,7 @@
   }
 
   .card {
-    @apply rounded-2xl border border-slate-200/70 bg-white shadow-card;
+    @apply rounded-2xl border border-slate-200 bg-white shadow-card;
   }
 
   .badge {

@@ -122,7 +122,7 @@ describe("style directions in the API", () => {
   it("uses the picked direction's theme, or the first one when none is picked", async () => {
     const picked = await request(app).post("/api/sites").set(auth(token)).send({ name: "Noir", subdomain: "style-noir", layoutKey: "salon-local-services", directionKey: "noir" });
     expect(picked.status).toBe(201);
-    expect(picked.body.theme).toEqual({ primary: "#18181b", accent: "#c9a227", font: "serif", corners: "square" });
+    expect(picked.body.theme).toEqual({ primary: "#18181b", accent: "#c9a227", font: "serif", corners: "square", hero: "photo" });
 
     const plain = await request(app).post("/api/sites").set(auth(token)).send({ name: "Plain", subdomain: "style-plain", layoutKey: "training-education" });
     expect(plain.status).toBe(201);

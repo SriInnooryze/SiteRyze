@@ -56,7 +56,7 @@ function MainNav() {
           <Link key={href} href={href} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-ink"}`}>
             <Icon className="h-4 w-4" />
             {label}
-            {badge ? <span className="brand-gradient min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-white">{badge > 99 ? "99+" : badge}</span> : null}
+            {badge ? <span className="min-w-5 bg-brand-600 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-white">{badge > 99 ? "99+" : badge}</span> : null}
           </Link>
         );
       })}
@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <p className="text-sm font-semibold leading-tight">{business?.name}</p>
               <p className="text-xs text-slate-500">{user?.name}</p>
             </div>
-            <span className="brand-gradient flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white">{initials(user?.name)}</span>
+            <span className="flex h-9 w-9 bg-deep items-center justify-center rounded-full text-xs font-bold text-white">{initials(user?.name)}</span>
             <button onClick={logout} className="btn-ghost" title="Log out" aria-label="Log out">
               <LogOut className="h-4 w-4" />
             </button>

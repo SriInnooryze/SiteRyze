@@ -39,12 +39,22 @@ export interface LayoutDefinition {
   pages: Page[];
 }
 
-const dir = (key: string, name: string, description: string, tone: StyleDirection["tone"], primary: string, accent: string, font: Theme["font"], corners: Theme["corners"]): StyleDirection => ({
+const dir = (
+  key: string,
+  name: string,
+  description: string,
+  tone: StyleDirection["tone"],
+  primary: string,
+  accent: string,
+  font: Theme["font"],
+  corners: Theme["corners"],
+  hero: NonNullable<Theme["hero"]>,
+): StyleDirection => ({
   key,
   name,
   description,
   tone,
-  theme: { primary, accent, font, corners },
+  theme: { primary, accent, font, corners, hero },
 });
 
 /** Starter sections. Everything is `placeholder: true`: hidden on the live site until the owner edits it. */
@@ -88,11 +98,11 @@ export const industrialSupplier: LayoutDefinition = {
   type: "B2B",
   description: "Capabilities, sectors served and a quote request form for equipment and parts suppliers.",
   styleTags: ["solid", "technical", "trustworthy"],
-  theme: { primary: "#1f3a5f", accent: "#e0812b", font: "sans", corners: "square" },
+  theme: { primary: "#1f3a5f", accent: "#e0812b", font: "sans", corners: "square", hero: "photo" },
   directions: [
-    dir("steel", "Steel & copper", "Navy with a warm copper accent. Solid and dependable.", "professional", "#1f3a5f", "#e0812b", "sans", "square"),
-    dir("hi-vis", "Graphite & hi-vis", "Near-black with safety yellow. Strong and direct.", "bold", "#1c1f24", "#e5a50a", "sans", "square"),
-    dir("clean", "Clean engineering", "Bright blue and teal with soft corners. Modern and open.", "friendly", "#0b5cad", "#0d9488", "sans", "rounded"),
+    dir("steel", "Steel & copper", "Navy with a warm copper accent. Solid and dependable.", "professional", "#1f3a5f", "#e0812b", "sans", "square", "photo"),
+    dir("hi-vis", "Graphite & hi-vis", "Near-black with safety yellow. Strong and direct.", "bold", "#1c1f24", "#e5a50a", "sans", "square", "band"),
+    dir("clean", "Clean engineering", "Bright blue and teal with soft corners. Modern and open.", "friendly", "#0b5cad", "#0d9488", "sans", "rounded", "split"),
   ],
   offerSections: ["home-capabilities", "products-range"],
   pages: [
@@ -175,11 +185,11 @@ export const fitnessStudio: LayoutDefinition = {
   type: "B2C",
   description: "Classes, coaches, gallery and a membership enquiry form for studios and gyms.",
   styleTags: ["energetic", "bold", "friendly"],
-  theme: { primary: "#111827", accent: "#22c55e", font: "sans", corners: "rounded" },
+  theme: { primary: "#111827", accent: "#22c55e", font: "sans", corners: "rounded", hero: "photo" },
   directions: [
-    dir("night", "Night & neon", "Black with electric green. High energy.", "bold", "#111827", "#22c55e", "sans", "rounded"),
-    dir("sunrise", "Sunrise", "Deep red-brown with orange. Warm and motivating.", "friendly", "#7c2d12", "#f97316", "sans", "rounded"),
-    dir("calm", "Calm studio", "Forest green with sand and a serif font. Suits yoga and wellness.", "friendly", "#1f4037", "#c08552", "serif", "rounded"),
+    dir("night", "Night & neon", "Black with electric green. High energy.", "bold", "#111827", "#22c55e", "sans", "rounded", "photo"),
+    dir("sunrise", "Sunrise", "Deep red-brown with orange. Warm and motivating.", "friendly", "#7c2d12", "#f97316", "sans", "rounded", "band"),
+    dir("calm", "Calm studio", "Forest green with sand and a serif font. Suits yoga and wellness.", "friendly", "#1f4037", "#c08552", "serif", "rounded", "split"),
   ],
   offerSections: ["home-classes", "classes-timetable"],
   pages: [
@@ -222,11 +232,8 @@ export const fitnessStudio: LayoutDefinition = {
           id: "about-story",
           content: { heading: "Our story", text: "Add how the studio started and what you believe in.", highlights: [], placeholder: true },
         },
-        {
-          type: "services",
-          id: "about-coaches",
-          content: { heading: "Our coaches", intro: "", items: [], placeholder: true },
-        },
+        // Photos, names and roles of the coaches.
+        team("about-coaches", "Our coaches", "The people who will coach you."),
       ],
     },
     {
@@ -257,11 +264,11 @@ export const engineeringServices: LayoutDefinition = {
   type: "B2B",
   description: "Solutions, projects and your way of working, for engineering and technical service firms.",
   styleTags: ["precise", "technical", "capable"],
-  theme: { primary: "#0f3057", accent: "#0891b2", font: "sans", corners: "square" },
+  theme: { primary: "#0f3057", accent: "#0891b2", font: "sans", corners: "square", hero: "split" },
   directions: [
-    dir("blueprint", "Blueprint", "Deep blue with cyan. Technical and precise.", "professional", "#0f3057", "#0891b2", "sans", "square"),
-    dir("precision", "Precision red", "Charcoal with a sharp red accent. Confident.", "bold", "#262626", "#dc2626", "sans", "square"),
-    dir("earth", "Earth & steel", "Slate with sage green and soft corners. Calm and grounded.", "professional", "#2f3e46", "#52796f", "sans", "rounded"),
+    dir("blueprint", "Blueprint", "Deep blue with cyan. Technical and precise.", "professional", "#0f3057", "#0891b2", "sans", "square", "split"),
+    dir("precision", "Precision red", "Charcoal with a sharp red accent. Confident.", "bold", "#262626", "#dc2626", "sans", "square", "photo"),
+    dir("earth", "Earth & steel", "Slate with sage green and soft corners. Calm and grounded.", "professional", "#2f3e46", "#52796f", "sans", "rounded", "band"),
   ],
   offerSections: ["home-solutions", "solutions-list"],
   pages: [
@@ -296,11 +303,11 @@ export const consultingIt: LayoutDefinition = {
   type: "B2B",
   description: "Services, industries, case studies and your approach, for consultants and IT firms.",
   styleTags: ["modern", "expert", "clear"],
-  theme: { primary: "#1e293b", accent: "#6366f1", font: "sans", corners: "rounded" },
+  theme: { primary: "#1e293b", accent: "#6366f1", font: "sans", corners: "rounded", hero: "split" },
   directions: [
-    dir("trust", "Slate & indigo", "Dark slate with indigo. Calm and expert.", "professional", "#1e293b", "#6366f1", "sans", "rounded"),
-    dir("tech", "Midnight & cyan", "Midnight blue with bright cyan. Modern tech.", "bold", "#0f172a", "#0891b2", "sans", "rounded"),
-    dir("classic", "Classic advisory", "Charcoal with amber and a serif font. Established and formal.", "professional", "#1f2937", "#b45309", "serif", "square"),
+    dir("trust", "Slate & indigo", "Dark slate with indigo. Calm and expert.", "professional", "#1e293b", "#6366f1", "sans", "rounded", "split"),
+    dir("tech", "Midnight & cyan", "Midnight blue with bright cyan. Modern tech.", "bold", "#0f172a", "#0891b2", "sans", "rounded", "band"),
+    dir("classic", "Classic advisory", "Charcoal with amber and a serif font. Established and formal.", "professional", "#1f2937", "#b45309", "serif", "square", "split"),
   ],
   offerSections: ["home-services", "services-list"],
   pages: [
@@ -335,11 +342,11 @@ export const trainingEducation: LayoutDefinition = {
   type: "B2C",
   description: "Courses, trainers, batch timings and fees, for training centres, tutors and academies.",
   styleTags: ["bright", "encouraging", "clear"],
-  theme: { primary: "#1d4ed8", accent: "#eab308", font: "sans", corners: "rounded" },
+  theme: { primary: "#1d4ed8", accent: "#eab308", font: "sans", corners: "rounded", hero: "band" },
   directions: [
-    dir("bright", "Bright campus", "Blue with sunny yellow. Encouraging and friendly.", "friendly", "#1d4ed8", "#eab308", "sans", "rounded"),
-    dir("academic", "Academic", "Navy with gold and a serif font. Serious and trusted.", "professional", "#14213d", "#d08c10", "serif", "square"),
-    dir("fresh", "Fresh green", "Deep green with amber. Calm and welcoming.", "friendly", "#065f46", "#f59e0b", "sans", "rounded"),
+    dir("bright", "Bright campus", "Blue with sunny yellow. Encouraging and friendly.", "friendly", "#1d4ed8", "#eab308", "sans", "rounded", "band"),
+    dir("academic", "Academic", "Navy with gold and a serif font. Serious and trusted.", "professional", "#14213d", "#d08c10", "serif", "square", "split"),
+    dir("fresh", "Fresh green", "Deep green with amber. Calm and welcoming.", "friendly", "#065f46", "#f59e0b", "sans", "rounded", "photo"),
   ],
   offerSections: ["home-courses", "courses-list"],
   pages: [
@@ -375,11 +382,11 @@ export const salonLocalServices: LayoutDefinition = {
   type: "B2C",
   description: "Services with prices, gallery, team and location, for salons, spas and local service businesses.",
   styleTags: ["warm", "stylish", "local"],
-  theme: { primary: "#4a1d3f", accent: "#ec4899", font: "serif", corners: "rounded" },
+  theme: { primary: "#4a1d3f", accent: "#ec4899", font: "serif", corners: "rounded", hero: "split" },
   directions: [
-    dir("blush", "Plum & blush", "Plum with pink and a serif font. Warm and stylish.", "friendly", "#4a1d3f", "#ec4899", "serif", "rounded"),
-    dir("noir", "Noir & gold", "Black with gold. Premium and elegant.", "bold", "#18181b", "#c9a227", "serif", "square"),
-    dir("fresh", "Fresh & local", "Teal with orange. Clean and approachable, for home and local services.", "friendly", "#0e7490", "#f97316", "sans", "rounded"),
+    dir("blush", "Plum & blush", "Plum with pink and a serif font. Warm and stylish.", "friendly", "#4a1d3f", "#ec4899", "serif", "rounded", "split"),
+    dir("noir", "Noir & gold", "Black with gold. Premium and elegant.", "bold", "#18181b", "#c9a227", "serif", "square", "photo"),
+    dir("fresh", "Fresh & local", "Teal with orange. Clean and approachable, for home and local services.", "friendly", "#0e7490", "#f97316", "sans", "rounded", "band"),
   ],
   offerSections: ["home-services", "services-list"],
   pages: [

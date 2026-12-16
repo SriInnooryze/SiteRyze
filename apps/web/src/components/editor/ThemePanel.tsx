@@ -68,6 +68,16 @@ export function ThemePanel({ theme, onChange }: { theme: Theme; onChange: (next:
         ]}
         onChange={(corners) => onChange({ ...theme, corners: corners as Theme["corners"] })}
       />
+      <Segmented
+        label="Banner style"
+        value={theme.hero ?? "photo"}
+        options={[
+          { value: "split", label: "Light", sample: "" },
+          { value: "photo", label: "Photo", sample: "" },
+          { value: "band", label: "Colour", sample: "" },
+        ]}
+        onChange={(hero) => onChange({ ...theme, hero: hero as Theme["hero"] })}
+      />
     </div>
   );
 }
@@ -97,7 +107,7 @@ function Segmented({
   return (
     <div>
       <p className="label mb-2">{label}</p>
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+      <div className="grid gap-1 rounded-xl bg-slate-100 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((o) => (
           <button
             key={o.value}

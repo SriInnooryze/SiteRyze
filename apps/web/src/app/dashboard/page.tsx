@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Eye, Globe, PenLine, Plus, Settings, Sparkles } from "lucide-react";
+import { ExternalLink, Eye, Globe, LayoutTemplate, PenLine, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { NewSiteDialog } from "@/components/dashboard/NewSiteDialog";
@@ -40,16 +40,17 @@ function Dashboard() {
   return (
     <div className="space-y-10">
       {/* Greeting */}
-      <section className="brand-gradient relative overflow-hidden rounded-3xl p-8 text-white shadow-glow sm:p-10">
-        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-2xl" />
-        <div className="absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-brand-900/30 blur-3xl" />
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-8 shadow-card sm:p-10">
+        <div className="absolute inset-y-0 right-0 hidden w-1/2 bg-[radial-gradient(28rem_18rem_at_100%_0%,theme(colors.brand.50),transparent_70%)] sm:block" aria-hidden />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-white/80">Welcome back{firstName ? `, ${firstName}` : ""}</p>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">Let's build something people remember.</h1>
-            <p className="mt-2 max-w-lg text-white/85">Create a site from a layout, make it yours in the editor, and publish when it's ready.</p>
+            <p className="text-sm font-semibold text-brand-700">Welcome back{firstName ? `, ${firstName}` : ""}</p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
+              Your websites, <span className="text-brand-600">ready to grow.</span>
+            </h1>
+            <p className="mt-2 max-w-lg text-slate-600">Create a site from a layout, make it yours in the editor, and publish when it's ready.</p>
           </div>
-          <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-5 py-3 text-sm font-bold text-brand-700 shadow-lg transition hover:bg-brand-50 active:scale-[.98] sm:self-auto">
+          <button onClick={() => setCreating(true)} className="btn self-start px-5 py-3 sm:self-auto">
             <Plus className="h-4 w-4" /> New website
           </button>
         </div>
@@ -74,8 +75,8 @@ function Dashboard() {
 
         {sites.data?.length === 0 && (
           <div className="card flex flex-col items-center px-6 py-14 text-center">
-            <span className="brand-gradient flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-glow">
-              <Sparkles className="h-6 w-6" />
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+              <LayoutTemplate className="h-6 w-6" />
             </span>
             <h3 className="mt-4 text-lg font-extrabold">No websites yet</h3>
             <p className="mt-1 max-w-sm text-sm text-slate-600">Start from a layout made for your industry. It takes less than a minute.</p>
@@ -90,7 +91,7 @@ function Dashboard() {
             const live = Boolean(s.publishedVersionId);
             const changed = live && s.publishedVersionId !== s.draftVersionId;
             return (
-              <article key={s.id} className="card group flex flex-col p-4 transition hover:-translate-y-0.5 hover:shadow-glow">
+              <article key={s.id} className="card group flex flex-col p-4 transition hover:-translate-y-0.5 hover:border-brand-200">
                 <Link href={`/sites/${s.id}`} aria-label={`Edit ${s.name}`}>
                   <SiteThumb theme={s.theme} title={s.name} />
                 </Link>

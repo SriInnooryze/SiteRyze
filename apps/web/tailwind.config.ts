@@ -10,24 +10,27 @@ export default {
         display: ["var(--font-display)", "var(--font-sans)", "system-ui", "sans-serif"],
       },
       colors: {
-        // SiteRyze brand: violet -> fuchsia -> orange
+        // The "Ryze" teal shared with LeadRyze, so the InnooRyze products look like one family.
         brand: {
-          50: "#f5f3ff",
-          100: "#ede9fe",
-          200: "#ddd6fe",
-          300: "#c4b5fd",
-          400: "#a78bfa",
-          500: "#8b5cf6",
-          600: "#7c3aed",
-          700: "#6d28d9",
-          800: "#5b21b6",
-          900: "#4c1d95",
+          50: "#e5f9fb",
+          100: "#ccf3f7",
+          200: "#99e7ef",
+          300: "#5dd5e2",
+          400: "#2cbfd0",
+          500: "#00a9be",
+          600: "#009eb5",
+          700: "#00808f",
+          800: "#00636e",
+          900: "#004850",
         },
-        ink: "#0f0a1e",
+        ink: "#1e1e1e",
+        canvas: "#f7fafa",
+        // LeadRyze's deep teal, for dark panels.
+        deep: "#073642",
       },
       boxShadow: {
-        glow: "0 10px 30px -10px rgb(124 58 237 / 0.45)",
-        card: "0 1px 2px rgb(15 10 30 / 0.04), 0 8px 24px -12px rgb(15 10 30 / 0.12)",
+        glow: "0 10px 24px -8px rgb(0 158 181 / 0.35)",
+        card: "0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -14px rgb(15 23 42 / 0.12)",
       },
       keyframes: {
         "toast-in": { from: { opacity: "0", transform: "translateY(8px) scale(.98)" }, to: { opacity: "1", transform: "none" } },

@@ -2,7 +2,7 @@
 
 import { suggestLayoutKey } from "@siteryze/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, LayoutTemplate, Loader2, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AddressInput } from "@/components/AddressInput";
@@ -19,7 +19,7 @@ export interface StyleDirectionSummary {
   name: string;
   description: string;
   tone: "professional" | "friendly" | "bold";
-  theme: { primary: string; accent: string; font: string; corners: string };
+  theme: { primary: string; accent: string; font: string; corners: string; hero?: string };
 }
 
 export interface LayoutSummary {
@@ -28,7 +28,7 @@ export interface LayoutSummary {
   type: "B2B" | "B2C";
   description: string;
   pages: string[];
-  theme: { primary: string; accent: string; corners: string };
+  theme: { primary: string; accent: string; corners: string; hero?: string };
   directions: StyleDirectionSummary[];
 }
 
@@ -53,6 +53,8 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(business?.name ?? "");
   const [subdomain, setSubdomain] = useState(slugify(business?.name ?? ""));
   const [subdomainEdited, setSubdomainEdited] = useState(false);
+  // While the address is our suggestion, a taken one moves on to "name-2", "name-3"...
+  const [suggestion, setSuggestion] = useState(1);
   const [layoutKey, setLayoutKey] = useState<string | null>(null);
   const [directionKey, setDirectionKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -109,7 +111,7 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
         <div className="flex items-start justify-between border-b border-slate-100 p-6">
           <div>
             <span className="badge-brand">
-              <Sparkles className="h-3 w-3" /> New website
+              <LayoutTemplate className="h-3 w-3" /> New website
             </span>
             <h2 id="new-site-title" className="mt-2 text-2xl font-extrabold">
               Let's set up your website
@@ -132,7 +134,10 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
-                  if (!subdomainEdited) setSubdomain(slugify(e.target.value));
+                  if (!subdomainEdited) {
+                    setSubdomain(slugify(e.target.value));
+                    setSuggestion(1);
+                  }
                 }}
               />
             </label>
@@ -143,7 +148,14 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
               <AddressInput
                 id="new-site-address"
                 value={subdomain}
-                onStatus={setAddressOk}
+                onStatus={(available) => {
+                  setAddressOk(available);
+                  const base = slugify(name).slice(0, 29);
+                  if (!available && !subdomainEdited && base.length >= 3 && suggestion < 9) {
+                    setSuggestion(suggestion + 1);
+                    setSubdomain(`${base}-${suggestion + 1}`);
+                  }
+                }}
                 onChange={(v) => {
                   setSubdomain(v);
                   setSubdomainEdited(true);
@@ -170,7 +182,7 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
                     className={`relative rounded-2xl border p-3 text-left transition ${active ? "border-brand-500 bg-brand-50/60 ring-4 ring-brand-100" : "border-slate-200 hover:border-brand-300 hover:shadow-card"}`}
                   >
                     {active && (
-                      <span className="brand-gradient absolute right-3 top-3 z-10 flex h-6 w-6 items-center justify-center rounded-full text-white">
+                      <span className="absolute bg-brand-600  right-3 top-3 z-10 flex h-6 w-6 items-center justify-center rounded-full text-white">
                         <Check className="h-3.5 w-3.5" />
                       </span>
                     )}
@@ -208,7 +220,7 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
                       className={`relative rounded-2xl border p-3 text-left transition ${active ? "border-brand-500 bg-brand-50/60 ring-4 ring-brand-100" : "border-slate-200 hover:border-brand-300 hover:shadow-card"}`}
                     >
                       {active && (
-                        <span className="brand-gradient absolute right-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full text-white">
+                        <span className="absolute bg-brand-600  right-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full text-white">
                           <Check className="h-3 w-3" />
                         </span>
                       )}
@@ -248,8 +260,8 @@ export function NewSiteDialog({ onClose }: { onClose: () => void }) {
             Cancel
           </button>
           <button className="btn" disabled={create.isPending || !chosen || !addressOk}>
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             Create and start editing
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
           </button>
         </div>
       </form>

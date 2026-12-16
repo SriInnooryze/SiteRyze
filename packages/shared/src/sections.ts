@@ -250,7 +250,11 @@ export const themeSchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   font: z.enum(["sans", "serif"]),
   corners: z.enum(["rounded", "square"]),
+  /** Banner look: light with a photo beside the text, a full-width photo, or a solid colour band. */
+  hero: z.enum(["split", "photo", "band"]).optional(),
 });
+
+export const HERO_STYLES = ["split", "photo", "band"] as const;
 
 export type Section = z.infer<typeof sectionSchema>;
 export type SectionType = Section["type"];

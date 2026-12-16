@@ -45,6 +45,8 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
 
   const page = pages.find((p) => p.slug === currentSlug) ?? pages[0];
   const contactPage = pages.find((p) => p.sections.some((s) => s.type === "enquiryForm") && p.slug !== "/") ?? pages.find((p) => p.slug === "/contact");
+  // Sites made before banner styles existed keep a dark photo banner, the closest to their old look.
+  const heroStyle: HeroStyle = theme.hero === "split" || theme.hero === "band" ? theme.hero : "photo";
   const style = {
     "--primary": theme.primary ?? "#111827",
     "--accent": theme.accent ?? "#8b5cf6",
@@ -76,8 +78,8 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
               <Nav
                 key={p.slug}
                 slug={p.slug}
-                className="rounded-full px-3 py-1.5 text-sm font-semibold transition"
-                style={p.slug === page.slug ? { background: "var(--primary)", color: "white" } : { color: "#475569" }}
+                className="border-b-2 px-3 py-1.5 text-sm font-semibold transition hover:text-slate-900"
+                style={p.slug === page.slug ? { color: "var(--primary)", borderColor: "var(--accent)" } : { color: "#475569", borderColor: "transparent" }}
               >
                 {p.title}
               </Nav>
@@ -85,7 +87,7 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
             {contactPage && contactPage.slug !== page.slug && (
               <Nav
                 slug={contactPage.slug}
-                className="ml-1 hidden px-4 py-2 text-sm font-bold text-white shadow-md transition hover:brightness-110 @2xl:inline-block"
+                className="ml-2 hidden px-4 py-2 text-sm font-bold text-white transition hover:brightness-110 @2xl:inline-block"
                 style={{ background: "var(--accent)", borderRadius: "var(--radius-sm)" }}
               >
                 Get in touch
@@ -100,12 +102,12 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
           <div
             key={s.id}
             onClick={() => onSelectSection(s.id)}
-            className={`relative cursor-pointer transition ${s.id === selectedSectionId ? "z-[1] outline outline-[3px] -outline-offset-[3px] outline-[#7c3aed]" : "hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-[#c4b5fd]"}`}
+            className={`relative cursor-pointer transition ${s.id === selectedSectionId ? "z-[1] outline outline-[3px] -outline-offset-[3px] outline-[#009eb5]" : "hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-[#5dd5e2]"}`}
           >
-            <SectionView section={s} mode={mode} subdomain={subdomain} Nav={Nav} />
+            <SectionView section={s} mode={mode} subdomain={subdomain} Nav={Nav} hero={heroStyle} />
           </div>
         ) : (
-          <SectionView key={s.id} section={s} mode={mode} subdomain={subdomain} Nav={Nav} />
+          <SectionView key={s.id} section={s} mode={mode} subdomain={subdomain} Nav={Nav} hero={heroStyle} />
         ),
       )}
 
@@ -133,12 +135,14 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
 
 type NavComponent = (props: { slug: string; className: string; style?: CSSProperties; children: ReactNode }) => ReactNode;
 
-function SectionView({ section, mode, subdomain, Nav }: { section: Section; mode: RenderMode; subdomain?: string; Nav: NavComponent }) {
+type HeroStyle = "split" | "photo" | "band";
+
+function SectionView({ section, mode, subdomain, Nav, hero }: { section: Section; mode: RenderMode; subdomain?: string; Nav: NavComponent; hero: HeroStyle }) {
   const isPlaceholder = Boolean(section.content.placeholder);
   // Unfinished content and empty quote/price/FAQ lists never go live (the same rule "Review and publish" uses).
   if (mode === "public" && !showsOnLiveSite(section)) return null;
 
-  const body = renderSection(section, subdomain, Nav);
+  const body = renderSection(section, subdomain, Nav, hero, mode);
   if (!isPlaceholder) return body;
   return (
     <div className="relative">
@@ -148,46 +152,105 @@ function SectionView({ section, mode, subdomain, Nav }: { section: Section; mode
   );
 }
 
-/** A small coloured label above section headings. */
+/** A small label above section headings. */
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em]" style={{ color: "var(--accent)" }}>
-      <span className="h-0.5 w-6 rounded" style={{ background: "var(--accent)" }} />
+    <span className="mb-3 block text-xs font-bold uppercase tracking-[0.14em]" style={{ color: "var(--accent)" }}>
       {children}
+    </span>
+  );
+}
+
+/** The banner's photo, or (in the editor only) a box saying where it goes. */
+function HeroImage({ imageId, alt, mode, tone }: { imageId?: string | null; alt: string; mode: RenderMode; tone: "light" | "dark" }) {
+  if (imageId) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={mediaUrl(imageId)} alt={alt} className="aspect-[4/3] w-full object-cover" style={{ borderRadius: "var(--radius)" }} />;
+  }
+  if (mode !== "preview") return null;
+  return (
+    <div
+      className={`flex aspect-[4/3] w-full items-center justify-center border-2 border-dashed text-sm ${tone === "dark" ? "border-white/30 text-white/60" : "border-slate-300 text-slate-400"}`}
+      style={{ borderRadius: "var(--radius)" }}
+    >
+      Add a photo
+    </div>
+  );
+}
+
+function HeroButton({ text, light }: { text: string; light?: boolean }) {
+  return (
+    <span
+      className="mt-8 inline-flex items-center gap-2 px-6 py-3.5 text-base font-bold transition hover:brightness-110"
+      style={light ? { background: "white", color: "var(--primary)", borderRadius: "var(--radius-sm)" } : { background: "var(--accent)", color: "white", borderRadius: "var(--radius-sm)" }}
+    >
+      {text} <span aria-hidden>→</span>
     </span>
   );
 }
 
 const wrap = "mx-auto max-w-6xl px-5 @2xl:px-8";
 
-function renderSection(section: Section, subdomain: string | undefined, Nav: NavComponent): ReactNode {
+function renderSection(section: Section, subdomain: string | undefined, Nav: NavComponent, hero: HeroStyle, mode: RenderMode): ReactNode {
   switch (section.type) {
     case "hero": {
       const c = section.content;
-      return (
-        <section className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 70%, var(--accent)) 100%)" }}>
-          <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-40 blur-3xl" style={{ background: "var(--accent)" }} />
-          <div className="pointer-events-none absolute -bottom-32 left-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
-          <div className={`${wrap} relative grid items-center gap-10 py-16 @2xl:grid-cols-[1.15fr_1fr] @2xl:py-24`}>
-            <div>
-              <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight @2xl:text-6xl">{c.title}</h1>
-              {c.text && <p className="mt-5 max-w-xl text-lg text-white/80">{c.text}</p>}
-              {c.buttonText && (
-                <span className="mt-8 inline-flex items-center gap-2 px-6 py-3.5 text-base font-bold text-white shadow-xl transition hover:-translate-y-0.5" style={{ background: "var(--accent)", borderRadius: "var(--radius-sm)" }}>
-                  {c.buttonText} →
-                </span>
-              )}
+      if (hero === "split") {
+        // Light and open: text in the brand colour, photo beside it.
+        const hasImage = Boolean(c.imageId) || mode === "preview";
+        return (
+          <section className="border-b border-black/5" style={{ background: "color-mix(in srgb, var(--primary) 5%, white)" }}>
+            <div className={`${wrap} grid items-center gap-10 py-16 @2xl:py-24 ${hasImage ? "@2xl:grid-cols-[1.1fr_1fr]" : ""}`}>
+              <div className={hasImage ? "" : "max-w-3xl"}>
+                <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight @2xl:text-6xl" style={{ color: "var(--primary)" }}>
+                  {c.title}
+                </h1>
+                {c.text && <p className="mt-5 max-w-xl text-lg text-slate-600">{c.text}</p>}
+                {c.buttonText && <HeroButton text={c.buttonText} />}
+              </div>
+              {hasImage && <HeroImage imageId={c.imageId} alt={c.title} mode={mode} tone="light" />}
             </div>
-            <div className="relative">
-              <div className="absolute -inset-3 rotate-3 opacity-60" style={{ background: "var(--accent)", borderRadius: "var(--radius)" }} />
-              {c.imageId ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={mediaUrl(c.imageId)} alt={c.title} className="relative aspect-[4/3] w-full object-cover shadow-2xl" style={{ borderRadius: "var(--radius)" }} />
-              ) : (
-                <div className="relative flex aspect-[4/3] w-full items-center justify-center bg-white/10 text-sm text-white/60 ring-1 ring-white/20 backdrop-blur" style={{ borderRadius: "var(--radius)" }}>
-                  Add a photo
+          </section>
+        );
+      }
+      if (hero === "band") {
+        // A solid colour band with the message centred; the photo overlaps its lower edge.
+        const showImage = Boolean(c.imageId) || mode === "preview";
+        return (
+          <section>
+            <div className="text-white" style={{ background: "var(--primary)" }}>
+              <div className={`${wrap} pt-16 text-center @2xl:pt-24 ${showImage ? "pb-28 @2xl:pb-40" : "pb-16 @2xl:pb-24"}`}>
+                <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.05] tracking-tight @2xl:text-6xl">{c.title}</h1>
+                {c.text && <p className="mx-auto mt-5 max-w-2xl text-lg text-white/80">{c.text}</p>}
+                {c.buttonText && <HeroButton text={c.buttonText} />}
+              </div>
+            </div>
+            {showImage && (
+              <div className={`${wrap} relative -mt-20 @2xl:-mt-28`}>
+                <div className="mx-auto max-w-4xl bg-white [&>*]:aspect-[21/9]" style={{ borderRadius: "var(--radius)" }}>
+                  <HeroImage imageId={c.imageId} alt={c.title} mode={mode} tone="light" />
                 </div>
-              )}
+              </div>
+            )}
+          </section>
+        );
+      }
+      // "photo": the photo fills the banner, darkened on the text side so the words stay readable.
+      return (
+        <section className="relative overflow-hidden text-white" style={{ background: "var(--primary)" }}>
+          {c.imageId && (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={mediaUrl(c.imageId)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--primary) 92%, transparent) 0%, color-mix(in srgb, var(--primary) 70%, transparent) 55%, color-mix(in srgb, var(--primary) 25%, transparent) 100%)" }} />
+            </>
+          )}
+          <div className={`${wrap} relative py-20 @2xl:py-32`}>
+            <div className="max-w-2xl">
+              <h1 className="text-4xl font-extrabold leading-[1.05] tracking-tight @2xl:text-6xl">{c.title}</h1>
+              {c.text && <p className="mt-5 max-w-xl text-lg text-white/85">{c.text}</p>}
+              {c.buttonText && <HeroButton text={c.buttonText} />}
+              {!c.imageId && mode === "preview" && <p className="mt-8 text-sm text-white/60">Add a banner photo: it fills this whole area.</p>}
             </div>
           </div>
         </section>
@@ -206,11 +269,9 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
             <div className="mt-10 grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
               {(c.items.length ? c.items : [null, null, null]).map((item, i) =>
                 item ? (
-                  <div key={i} className="group bg-white p-6 shadow-sm ring-1 ring-black/5 transition hover:-translate-y-1 hover:shadow-xl" style={{ borderRadius: "var(--radius)" }}>
-                    <span className="flex h-11 w-11 items-center justify-center text-base font-extrabold text-white" style={{ background: "linear-gradient(135deg, var(--accent), var(--primary))", borderRadius: "var(--radius-sm)" }}>
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <h3 className="mt-5 text-lg font-bold">{item.title}</h3>
+                  <div key={i} className="border-t-[3px] bg-white p-6 ring-1 ring-black/5 transition hover:ring-black/10" style={{ borderRadius: "var(--radius-sm)", borderTopColor: "var(--accent)" }}>
+                    <span className="text-sm font-bold tabular-nums text-slate-400">{String(i + 1).padStart(2, "0")}</span>
+                    <h3 className="mt-2 text-lg font-bold" style={{ color: "var(--primary)" }}>{item.title}</h3>
                     {item.description && <p className="mt-2 text-slate-600">{item.description}</p>}
                   </div>
                 ) : (
@@ -276,9 +337,8 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
       return (
         <section className="py-16 @2xl:py-24">
           <div className={wrap}>
-            <div className="grid overflow-hidden shadow-2xl ring-1 ring-black/5 @3xl:grid-cols-[1fr_1.2fr]" style={{ borderRadius: "var(--radius)" }}>
-              <div className="relative overflow-hidden p-8 text-white @2xl:p-10" style={{ background: "linear-gradient(160deg, var(--primary), color-mix(in srgb, var(--primary) 60%, var(--accent)))" }}>
-                <div className="absolute -bottom-20 -right-20 h-60 w-60 rounded-full opacity-40 blur-2xl" style={{ background: "var(--accent)" }} />
+            <div className="grid overflow-hidden ring-1 ring-black/10 @3xl:grid-cols-[1fr_1.2fr]" style={{ borderRadius: "var(--radius)" }}>
+              <div className="relative overflow-hidden p-8 text-white @2xl:p-10" style={{ background: "var(--primary)" }}>
                 <h2 className="relative text-3xl font-extrabold tracking-tight">{c.heading}</h2>
                 {c.text && <p className="relative mt-3 text-white/80">{c.text}</p>}
                 <p className="relative mt-8 text-sm text-white/60">We usually reply within one working day.</p>
@@ -327,7 +387,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                       </span>
                       <blockquote className="flex-1 text-lg leading-relaxed text-slate-700">&ldquo;{t.quote}&rdquo;</blockquote>
                       <figcaption className="mt-5 flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, var(--accent), var(--primary))" }}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: "var(--accent)" }}>
                           {t.name.slice(0, 1).toUpperCase()}
                         </span>
                         <span>
@@ -359,7 +419,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 : c.plans.map((plan, i) => (
                     <div
                       key={i}
-                      className={`relative flex flex-col bg-white p-7 ${plan.highlighted ? "shadow-2xl" : "shadow-sm ring-1 ring-black/5"}`}
+                      className={`relative flex flex-col bg-white p-7 ${plan.highlighted ? "" : "ring-1 ring-black/5"}`}
                       style={{ borderRadius: "var(--radius)", ...(plan.highlighted ? { outline: "2px solid var(--accent)" } : {}) }}
                     >
                       {plan.highlighted && (
@@ -442,14 +502,13 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
           <div className={wrap}>
             <div
               className="relative overflow-hidden p-10 text-center text-white @2xl:p-14"
-              style={{ borderRadius: "var(--radius)", background: "linear-gradient(120deg, var(--primary), color-mix(in srgb, var(--primary) 55%, var(--accent)))" }}
+              style={{ borderRadius: "var(--radius)", background: "var(--primary)" }}
             >
-              <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full opacity-40 blur-3xl" style={{ background: "var(--accent)" }} />
               <h2 className="relative text-3xl font-extrabold tracking-tight @2xl:text-4xl">{c.heading}</h2>
               {c.text && <p className="relative mx-auto mt-3 max-w-xl text-lg text-white/80">{c.text}</p>}
               <Nav
                 slug={c.buttonPage}
-                className="relative mt-8 inline-flex items-center gap-2 bg-white px-7 py-3.5 font-bold shadow-xl transition hover:-translate-y-0.5"
+                className="relative mt-8 inline-flex items-center gap-2 bg-white px-7 py-3.5 font-bold transition hover:brightness-95"
                 style={{ color: "var(--primary)", borderRadius: "var(--radius-sm)" }}
               >
                 {c.buttonText} →
@@ -478,7 +537,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={mediaUrl(p.imageId)} alt={p.name} className="aspect-square w-full object-cover" />
                       ) : (
-                        <div className="flex aspect-square w-full items-center justify-center text-4xl font-extrabold text-white" style={{ background: "linear-gradient(135deg, var(--accent), var(--primary))" }}>
+                        <div className="flex aspect-square w-full items-center justify-center text-4xl font-extrabold text-white" style={{ background: "var(--accent)" }}>
                           {p.name.slice(0, 1).toUpperCase()}
                         </div>
                       )}
