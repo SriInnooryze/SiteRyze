@@ -11,3 +11,7 @@ __pycache__/
 .env.local
 *.tsbuildinfo
 next-env.d.ts
+# Local demo logins written by npm run demo:reset
+apps/api/.demo-login.txt
+# Server output from npm run demo:start
+.demo-logs/

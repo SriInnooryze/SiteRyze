@@ -77,6 +77,45 @@ The published site is live at http://YOUR-SUBDOMAIN.localhost:3000 (browsers sen
 `*.localhost` address to your own machine, so no setup is needed). It also works at
 http://localhost:3000/s/YOUR-SUBDOMAIN.
 
+## Demo
+
+The step-by-step script (what to click and say, and what to do if something goes wrong) is
+in [DEMO.md](DEMO.md). One terminal, from the repo root, runs everything on this laptop:
+
+```powershell
+npm run demo:start -- --reset
+```
+
+It starts the database, AI service, API and web app (skipping any already running), brings
+the tables up to date, recreates the demo businesses, then checks what the audience will see
+and opens each demo page once so none is slow on stage. It ends with "Ready for the demo" or a
+list of what to fix. Keep the window open: enquiry alert emails appear there. Ctrl+C stops
+everything it started. Each part's output is in `.demo-logs/`. Leave out `-- --reset` to keep
+what you did in a rehearsal; `npm run demo:check` only runs the checks.
+
+Everything runs on `localhost`, nothing is deployed. Run it once with the internet on before
+the demo day (installs and first page builds); the demo itself has not been tried offline.
+
+`npm run demo:reset` on its own (with `db:local` running) recreates the businesses. It creates the brief's two demo businesses on the local database: **Apex Hydraulics**
+(industrial supplier, B2B) and **Pulse Fitness Studio** (fitness studio, B2C). Each has an
+owner login, its business answers already filled in for the AI draft form, and a published
+ready-made site at http://apex-hydraulics.localhost:3000 and
+http://pulse-fitness.localhost:3000 to fall back on. Logins are written to
+`apps/api/.demo-login.txt` (git-ignored). Run it again before each demo to start clean; it
+only touches these two businesses and refuses to run against a non-local database.
+
+The businesses (and the fitness coaches' names) are fictional. Like a real owner's site,
+theirs show only what the owner gave: testimonials, numbers and prices stay hidden.
+
+Photos come from `apps/api/demo-photos/<address>/`: free Unsplash photos for now, with
+credits in `apps/api/demo-photos/README.md`. Replace them with your own (same file names) and
+run `npm run demo:reset` again.
+
+Demo flow for each business (the brief's checklist): sign in → New website (address
+`apex-live` / `pulse-live`) → Write a first draft → edit text, photos and colours → preview on
+desktop and mobile → Review & publish → submit an enquiry on the live site → see it under
+Enquiries (and the alert email in the API terminal) → change something and publish again.
+
 ## Tests
 
 ```powershell
@@ -160,11 +199,19 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
 - **Layouts and styles.** Six starter layouts, one per starting industry in the brief:
   Industrial supplier, Engineering services, Consulting / IT (B2B); Fitness studio,
   Training / education, Salon / local services (B2C). Each has 2 or 3 style directions
-  (colours, font, corners and a writing tone), picked when the site is created; the tone
+  (colours, font, corners, banner style and a writing tone), picked when the site is created; the tone
   becomes the AI draft's starting tone. "Recommended" appears only when the industry typed at
   sign-up matches a layout (`suggestLayoutKey`). Layouts live in
   `packages/shared/src/layouts.ts` and are copied to the Layout table by `npm run db:seed`.
 
+- **Banner styles.** `theme.hero` picks how the first banner looks: `split` (light, photo beside the
+  text), `photo` (the photo fills the banner, darkened behind the text) or `band` (a solid colour
+  band with the photo overlapping below). Each style direction sets one; owners can switch under
+  Style → Banner style. Sites saved before this have no value and show `photo`.
+- **Look.** The dashboard and editor use LeadRyze's palette and fonts (Ryze teal `#009EB5`,
+  Plus Jakarta Sans headings, Inter text) so the InnooRyze products look like one family. Sparkle
+  icons appear only on AI features. Published sites use flat colour: no blurred shapes or
+  gradient badges.
 - **Custom form fields.** Each enquiry form has its own field list: short text, long text,
   email, phone, number, date, dropdown and checkbox, each with a label, required switch
   and optional hint. `checkAnswers` in `packages/shared/src/formFields.ts` checks answers
@@ -197,10 +244,15 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
   `services/ai` with a shared key and returns the draft *unsaved*; the editor loads it as one
   undoable change, so nothing goes live until Publish. Limits per business:
   `AI_DRAFTS_PER_DAY` (default 5) and `AI_MONTHLY_TOKEN_LIMIT` (default 200,000), tracked in
-  `AiUsage`, one draft at a time. Until a provider is approved, `AI_PROVIDER=fake` uses a
-  stand-in writer that only rearranges the owner's answers (the editor says "Practice mode").
-  To add the real provider: a class like `FakeProvider` in `services/ai/app/providers` that
-  sends `build_prompt()` (the rules are in `app/prompt.py`) to the model.
+  `AiUsage`, one draft at a time. Writers, set by `AI_PROVIDER` in `services/ai/.env`:
+  - `fake` (default): a stand-in that only rearranges the owner's answers, no cost (the
+    editor says "Practice mode").
+  - `claude`: real drafts from Claude (`claude-opus-5-5`, effort low; change with
+    `ANTHROPIC_MODEL` / `ANTHROPIC_EFFORT`). Needs `ANTHROPIC_API_KEY`, or a one-time
+    `ant auth login`. The reply comes back in a fixed JSON shape, and only requested slots,
+    cut to their length, are kept; the API's fact checks still run on every reply.
+    Restart the AI service after changing `.env`.
+  The rules every writer gets are in `services/ai/app/prompt.py`.
 
 ## API module pattern
 
@@ -210,8 +262,8 @@ lives in `prisma/schema.prisma`.
 
 ## Not done yet
 
-- Stage 2: connect the approved AI provider (the draft flow, checks and limits are built and
-  run on the stand-in writer). Confirm the real per-business limits and price per token, then
+- Stage 2: approve the AI provider (a Claude writer is built and off by default; set
+  `AI_PROVIDER="claude"` and a key to switch it on). Confirm the real per-business limits and price per token, then
   fill `AiUsage.costEstimate`.
 - Stage 3: chat edits ("make this headline shorter"). They need the AI service, so they wait
   for the AI provider. The visual editor itself is done (`apps/web/src/app/sites/[id]`).

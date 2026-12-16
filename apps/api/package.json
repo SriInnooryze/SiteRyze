@@ -12,6 +12,7 @@
     "db:local": "tsx scripts/local-db.ts",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "demo:reset": "tsx scripts/demo.ts",
     "db:studio": "prisma studio",
     "db:convert-utf8": "tsx scripts/convert-utf8.ts"
   },

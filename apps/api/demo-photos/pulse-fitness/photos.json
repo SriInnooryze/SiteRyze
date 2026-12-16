@@ -1,0 +1,37 @@
+{
+  "banner.jpg": {
+    "caption": "Small-group strength class",
+    "licence": "Unsplash Licence. Photo by Sven Mieke, https://unsplash.com/photos/Lx_GDv7VA9M"
+  },
+  "gallery-1.jpg": {
+    "caption": "Small-group strength",
+    "licence": "Unsplash Licence. Photo by Geert Pieters, https://unsplash.com/photos/3RnkZpDqsEI"
+  },
+  "gallery-2.jpg": {
+    "caption": "Yoga",
+    "licence": "Unsplash Licence. Photo by Christian Harb, https://unsplash.com/photos/UGNGnSdEklQ"
+  },
+  "gallery-3.jpg": {
+    "caption": "Strength training",
+    "licence": "Unsplash Licence. Photo by Samuel Girven, https://unsplash.com/photos/VJ2s0c20qCo"
+  },
+  "gallery-4.jpg": {
+    "caption": "HIIT",
+    "licence": "Unsplash Licence. Photo by Spencer Davis, https://unsplash.com/photos/0ShTs8iPY28"
+  },
+  "coach-1.jpg": {
+    "name": "Divya Raman",
+    "role": "Founder and strength coach",
+    "bio": "Runs the strength classes and plans personal coaching."
+  },
+  "coach-2.jpg": {
+    "name": "Karthik S",
+    "role": "HIIT coach",
+    "bio": "Leads the evening HIIT sessions."
+  },
+  "coach-3.jpg": {
+    "name": "Meera Iyer",
+    "role": "Yoga teacher",
+    "bio": "Teaches the morning and evening yoga classes."
+  }
+}
