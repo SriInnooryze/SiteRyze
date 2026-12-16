@@ -14,6 +14,11 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().default(5),
   // Enquiries one visitor (IP) may send to one site per 10 minutes.
   ENQUIRY_RATE_LIMIT: z.coerce.number().min(1).default(5),
+  // Sign-in protection: failed attempts allowed per email and per IP in 15 minutes,
+  // and new accounts per IP per hour.
+  LOGIN_FAILS_PER_EMAIL: z.coerce.number().int().min(1).default(10),
+  LOGIN_FAILS_PER_IP: z.coerce.number().int().min(1).default(50),
+  SIGNUPS_PER_IP_PER_HOUR: z.coerce.number().int().min(1).default(10),
   // LeadRyze CRM branding import. Leave empty until the endpoint is confirmed.
   LEADRYZE_API_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
   LEADRYZE_API_KEY: z.string().optional(),

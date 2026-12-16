@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { env } from "../../config/env";
 import { AppError, unauthorized } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
+import { createRateLimiter } from "../../lib/rateLimit";
 import { hashToken, newRefreshToken, signAccessToken } from "../../lib/tokens";
 import * as passwordReset from "./passwordReset";
 import type { LoginInput, RegisterInput } from "./auth.validation";
@@ -31,7 +32,19 @@ async function sessionFor(userId: string) {
 }
 
 /** Sign-up creates the Business (tenant) and its owner in one transaction. */
-export async function register(input: RegisterInput) {
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
+/** Failed sign-ins per email: stops password guessing on one account. Cleared on success. */
+export const loginEmailLimiter = createRateLimiter({ limit: env.LOGIN_FAILS_PER_EMAIL, windowMs: FIFTEEN_MINUTES });
+/** Failed sign-ins per IP: stops one machine trying many accounts. */
+export const loginIpLimiter = createRateLimiter({ limit: env.LOGIN_FAILS_PER_IP, windowMs: FIFTEEN_MINUTES });
+/** New accounts per IP per hour: stops bulk sign-ups (and probing which emails exist). */
+export const signupLimiter = createRateLimiter({ limit: env.SIGNUPS_PER_IP_PER_HOUR, windowMs: 60 * 60 * 1000 });
+
+const tooManySignIns = () =>
+  new AppError(429, "TOO_MANY_SIGN_INS", "Too many sign-in attempts. Wait 15 minutes and try again, or reset your password.");
+
+export async function register(input: RegisterInput, ip: string) {
+  if (!signupLimiter.allow(ip)) throw new AppError(429, "TOO_MANY_SIGN_UPS", "Too many new accounts from this network. Try again in an hour.");
   const exists = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
   if (exists) throw new AppError(409, "EMAIL_TAKEN", "An account with this email already exists");
 
@@ -49,11 +62,19 @@ export async function register(input: RegisterInput) {
   return { ...(await issueTokens(user)), ...(await sessionFor(user.id)) };
 }
 
-export async function login(input: LoginInput) {
+export async function login(input: LoginInput, ip: string) {
+  const email = input.email.toLowerCase();
+  // Checked before the password, so a locked account gives nothing away even with the right one.
+  if (loginEmailLimiter.blocked(email) || loginIpLimiter.blocked(ip)) throw tooManySignIns();
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   // Same message for unknown email and wrong password, so emails cannot be probed.
   const ok = user ? await bcrypt.compare(input.password, user.passwordHash) : false;
-  if (!user || !ok) throw unauthorized("Invalid email or password", "INVALID_CREDENTIALS");
+  if (!user || !ok) {
+    loginEmailLimiter.hit(email);
+    loginIpLimiter.hit(ip);
+    throw unauthorized("Invalid email or password", "INVALID_CREDENTIALS");
+  }
+  loginEmailLimiter.clear(email);
   return { ...(await issueTokens(user)), ...(await sessionFor(user.id)) };
 }
 
@@ -86,7 +107,11 @@ export async function logout(token: string | undefined) {
 export const me = (userId: string) => sessionFor(userId);
 
 /** After a reset every old session is gone, so this signs the owner straight in. */
-export async function resetPassword(token: string, password: string) {
+export async function resetPassword(token: string, password: string, ip: string) {
+  passwordReset.checkLinkLimit(ip);
   const user = await passwordReset.resetPassword(token, password);
+  // A new password ends any sign-in lock on the account.
+  const { email } = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } });
+  loginEmailLimiter.clear(email.toLowerCase());
   return { ...(await issueTokens(user)), ...(await sessionFor(user.id)) };
 }

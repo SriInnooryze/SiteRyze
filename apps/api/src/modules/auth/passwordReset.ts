@@ -23,6 +23,12 @@ export const RESET_TTL_MINUTES = 30;
 // Per address: stops someone flooding an inbox. Per IP: stops probing many addresses.
 export const resetEmailLimiter = createRateLimiter({ limit: 3, windowMs: 60 * 60 * 1000 });
 export const resetIpLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 60 * 1000 });
+/** Uses of reset links (check + set password) per IP, so links cannot be guessed at speed. */
+export const resetLinkLimiter = createRateLimiter({ limit: 30, windowMs: 15 * 60 * 1000 });
+
+export function checkLinkLimit(ip: string) {
+  if (!resetLinkLimiter.allow(ip)) throw new AppError(429, "TOO_MANY_REQUESTS", "Too many tries. Wait 15 minutes and try again.");
+}
 
 export function buildResetMail(name: string, email: string, link: string): Mail {
   const text = [
@@ -85,7 +91,8 @@ async function usableToken(token: string) {
 const expired = () => badRequest("This reset link has expired or was already used. Ask for a new one.", "RESET_LINK_INVALID");
 
 /** Lets the page say "link expired" before the owner types a new password. */
-export async function checkResetToken(token: string) {
+export async function checkResetToken(token: string, ip: string) {
+  checkLinkLimit(ip);
   return { valid: !!(await usableToken(token)) };
 }
 

@@ -24,11 +24,11 @@ function sendSession(res: Response, { refreshToken, ...session }: Session, statu
 }
 
 export async function register(req: Request, res: Response) {
-  sendSession(res, await authService.register(req.body), 201);
+  sendSession(res, await authService.register(req.body, req.ip ?? "unknown"), 201);
 }
 
 export async function login(req: Request, res: Response) {
-  sendSession(res, await authService.login(req.body));
+  sendSession(res, await authService.login(req.body, req.ip ?? "unknown"));
 }
 
 export async function refresh(req: Request, res: Response) {
@@ -47,11 +47,11 @@ export async function forgotPassword(req: Request, res: Response) {
 }
 
 export async function checkResetToken(req: Request, res: Response) {
-  res.json(await passwordReset.checkResetToken(req.body.token));
+  res.json(await passwordReset.checkResetToken(req.body.token, req.ip ?? "unknown"));
 }
 
 export async function resetPassword(req: Request, res: Response) {
-  sendSession(res, await authService.resetPassword(req.body.token, req.body.password));
+  sendSession(res, await authService.resetPassword(req.body.token, req.body.password, req.ip ?? "unknown"));
 }
 
 export async function me(req: Request, res: Response) {

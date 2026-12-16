@@ -187,7 +187,14 @@ The AI service has its own tests: `cd services\ai; .venv\Scripts\python -m pytes
   in the URL fragment (`/reset-password#token=...`), so it never reaches a server log or a
   Referer header, and the page removes it from the address bar. Saving a new password revokes
   every refresh token (signed out everywhere) and signs the owner in. Limits: 3 emails per
-  address and 10 requests per IP per hour (in memory, like the enquiry limit).
+  address and 10 requests per IP per hour (in memory, like the enquiry limit), and 30 uses of
+  reset links per IP per 15 minutes.
+- **Sign-in limits.** After `LOGIN_FAILS_PER_EMAIL` (default 10) wrong passwords in 15 minutes
+  an account is locked for the rest of that window, even for the right password, so guessing
+  gets nowhere. A successful sign-in or a password reset clears it. One IP may fail
+  `LOGIN_FAILS_PER_IP` (default 50) times across all accounts, and create
+  `SIGNUPS_PER_IP_PER_HOUR` (default 10) accounts. In memory: needs Redis with more than one
+  server, and when everyone shares one office IP the IP limits may need raising.
 
 - **Review and publish.** "Publish" (in the editor, or from Site settings) saves, then opens a
   review: what each page shows, which sections stay hidden until filled in, and notes worth a
