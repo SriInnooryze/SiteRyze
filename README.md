@@ -65,6 +65,16 @@ If `db:local` warns that the `siteryze` database is not UTF-8 (older installs on
 stop the API and run `npm run db:convert-utf8` once. It copies your data into a UTF-8
 database (so ₹ and non-English text work) and keeps the old one as a backup.
 
+**Using a PostgreSQL installed on your laptop instead** (port 5432, a Windows service): create
+the user and databases once with `scripts/create-local-db.sql` (it asks for the `postgres` admin
+password; if you have lost it, `scripts/reset-postgres-password.ps1`, run as administrator, sets a
+new one). Then change `5433` to `5432` in `DATABASE_URL` in `apps/api/.env` and `apps/api/.env.test`.
+You no longer need `db:local`; `demo:start` reads the port and uses your server.
+
+```powershell
+& "C:\Program Files\PostgreSQL\19\bin\psql.exe" -U postgres -h localhost -p 5432 -f scripts/create-local-db.sql
+```
+
 The first time only, after `db:local` is running:
 
 ```powershell

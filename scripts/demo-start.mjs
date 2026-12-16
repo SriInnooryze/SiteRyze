@@ -24,8 +24,24 @@ const logs = join(root, ".demo-logs");
 const WEB = "http://localhost:3000";
 const python = join(root, "services", "ai", ".venv", WIN ? "Scripts/python.exe" : "bin/python");
 
+/**
+ * The database is whatever apps/api/.env points at. Port 5433 is the built-in one this
+ * script starts (npm run db:local); any other port is a PostgreSQL installed on this
+ * laptop, which runs on its own (on Windows, as a service).
+ */
+function databasePort() {
+  try {
+    const url = readFileSync(join(root, "apps", "api", ".env"), "utf8").match(/^DATABASE_URL="?([^"\n]+)/m)?.[1];
+    return Number(new URL(url).port || 5432);
+  } catch {
+    return 5433;
+  }
+}
+const DB_PORT = databasePort();
+const BUILT_IN_DB = DB_PORT === 5433;
+
 const PARTS = [
-  { name: "db", port: 5433, cmd: "npm", args: ["run", "db:local"], wait: 90 },
+  { name: "db", port: DB_PORT, cmd: "npm", args: ["run", "db:local"], wait: 90, external: !BUILT_IN_DB },
   {
     name: "ai",
     port: 8000,
@@ -164,6 +180,10 @@ async function main() {
     if (await portOpen(part.port)) {
       ok(`${part.name} already running on port ${part.port}`);
       if (part.name === "db" && !CHECK_ONLY) prepareDatabase();
+      continue;
+    }
+    if (part.external) {
+      bad(`PostgreSQL is not running on port ${part.port}`, "start it: Windows Services → postgresql-x64-19 → Start");
       continue;
     }
     if (CHECK_ONLY) {
