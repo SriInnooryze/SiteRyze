@@ -17,29 +17,44 @@ import os
 import anthropic
 from fastapi import HTTPException
 
-from ..models import DraftReply, DraftRequest, Usage
-from ..prompt import build_prompt
+from ..models import DraftReply, DraftRequest, RewriteReply, RewriteRequest, Usage
+from ..prompt import build_prompt, build_rewrite_prompt
 from .fake import clip
 
 DEFAULT_MODEL = "claude-opus-5-5"
 
-# The reply shape. Slot keys are only known per request, so slots come back as a list.
+# Keys are only known per request, so texts come back as a list of {key, text}.
+TEXT_LIST = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {"key": {"type": "string"}, "text": {"type": "string"}},
+        "required": ["key", "text"],
+        "additionalProperties": False,
+    },
+}
 REPLY_SCHEMA = {
     "type": "object",
-    "properties": {
-        "slots": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {"key": {"type": "string"}, "text": {"type": "string"}},
-                "required": ["key", "text"],
-                "additionalProperties": False,
-            },
-        }
-    },
+    "properties": {"slots": TEXT_LIST},
     "required": ["slots"],
     "additionalProperties": False,
 }
+REWRITE_SCHEMA = {
+    "type": "object",
+    "properties": {"fields": TEXT_LIST, "note": {"type": "string"}},
+    "required": ["fields", "note"],
+    "additionalProperties": False,
+}
+
+
+def keep(items: list, limits: dict[str, int]) -> dict[str, str]:
+    """Only requested keys, whitespace tidied, cut to their length; empty ones dropped."""
+    out: dict[str, str] = {}
+    for item in items:
+        key, value = item.get("key"), " ".join(str(item.get("text", "")).split())
+        if key in limits and value:
+            out[key] = clip(value, limits[key])
+    return out
 
 
 class ClaudeProvider:
@@ -53,14 +68,35 @@ class ClaudeProvider:
         self.client = client or anthropic.Anthropic(timeout=60.0)
 
     def draft(self, req: DraftRequest) -> DraftReply:
-        system, user = build_prompt(req)
+        data, res = self.ask(*build_prompt(req), REPLY_SCHEMA)
+        return DraftReply(
+            slots=keep(data["slots"], {s.key: s.maxLength for s in req.slots}),
+            usage=Usage(inputTokens=res.usage.input_tokens, outputTokens=res.usage.output_tokens),
+            provider=self.name,
+            model=res.model,
+            practice=self.practice,
+        )
+
+    def rewrite(self, req: RewriteRequest) -> RewriteReply:
+        data, res = self.ask(*build_rewrite_prompt(req), REWRITE_SCHEMA)
+        return RewriteReply(
+            fields=keep(data["fields"], {f.key: f.maxLength for f in req.fields}),
+            note=" ".join(str(data.get("note", "")).split())[:500],
+            usage=Usage(inputTokens=res.usage.input_tokens, outputTokens=res.usage.output_tokens),
+            provider=self.name,
+            model=res.model,
+            practice=self.practice,
+        )
+
+    def ask(self, system: str, user: str, schema: dict):
+        """Sends one request with a fixed reply shape. Returns (parsed JSON, response)."""
         try:
             res = self.client.beta.messages.create(
                 model=self.model,
                 max_tokens=16000,
                 system=system,
                 messages=[{"role": "user", "content": user}],
-                output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": REPLY_SCHEMA}},
+                output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": schema}},
                 # If a safety check declines the request, the API retries it on a suitable model.
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",
@@ -81,21 +117,9 @@ class ClaudeProvider:
 
         text = next((b.text for b in res.content if b.type == "text"), "")
         try:
-            items = json.loads(text)["slots"]
+            data = json.loads(text)
+            if not all(isinstance(data[k], list) for k in schema["required"] if schema["properties"][k] is TEXT_LIST):
+                raise TypeError
         except (ValueError, KeyError, TypeError):
             raise HTTPException(502, "The AI writer sent a reply that could not be read.")
-
-        limits = {s.key: s.maxLength for s in req.slots}
-        out: dict[str, str] = {}
-        for item in items:
-            key, value = item.get("key"), " ".join(str(item.get("text", "")).split())
-            if key in limits and value:
-                out[key] = clip(value, limits[key])
-
-        return DraftReply(
-            slots=out,
-            usage=Usage(inputTokens=res.usage.input_tokens, outputTokens=res.usage.output_tokens),
-            provider=self.name,
-            model=res.model,
-            practice=self.practice,
-        )
+        return data, res

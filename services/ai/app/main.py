@@ -14,7 +14,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 
-from .models import DraftReply, DraftRequest
+from .models import DraftReply, DraftRequest, RewriteReply, RewriteRequest
 from .providers import get_provider
 
 load_dotenv()
@@ -44,3 +44,9 @@ def health() -> dict[str, object]:
 @app.post("/v1/draft", response_model=DraftReply, dependencies=[Depends(require_api)])
 def draft(req: DraftRequest) -> DraftReply:
     return get_provider().draft(req)
+
+
+@app.post("/v1/rewrite", response_model=RewriteReply, dependencies=[Depends(require_api)])
+def rewrite(req: RewriteRequest) -> RewriteReply:
+    """Edit by chat: rewrites the wording of one section as the owner asked."""
+    return get_provider().rewrite(req)

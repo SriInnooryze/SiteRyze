@@ -85,3 +85,20 @@ def test_model_can_be_changed(monkeypatch):
     p, stub = provider(reply())
     p.draft(DraftRequest.model_validate(REQUEST))
     assert stub.calls[0]["model"] == "claude-sonnet-5-5"
+
+
+def test_rewrite_keeps_only_known_fields_and_passes_the_note():
+    from app.models import RewriteRequest
+
+    req = RewriteRequest.model_validate({
+        "business": REQUEST["business"], "facts": REQUEST["facts"], "instruction": "make it friendlier",
+        "page": "Home", "sectionType": "hero",
+        "fields": [{"key": "text", "label": "Text", "maxLength": 30, "current": "We make seals."}],
+    })
+    body = json.dumps({"fields": [{"key": "text", "text": "Hello! We make hydraulic seals for your machines."},
+                                   {"key": "price", "text": "Rs 500"}], "note": "Done."})
+    p, stub = provider(body)
+    out = p.rewrite(req)
+    assert list(out.fields) == ["text"] and len(out.fields["text"]) <= 30
+    assert out.note == "Done."
+    assert stub.calls[0]["output_config"]["format"]["schema"]["required"] == ["fields", "note"]

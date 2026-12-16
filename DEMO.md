@@ -58,7 +58,9 @@ Sign out first (top right).
 - **Can the AI make things up?** It only gets the owner's answers, and the system removes
   any text that adds prices, quotes, numbers or awards. The owner also approves every page.
 - **Where is it hosted?** Today on this laptop. Hosting is a later step.
-- **Edit by chatting ("make this shorter")?** Planned next, once the AI provider is connected.
+- **Edit by chatting?** Built: click a section, then *Ask AI to change this section*. In
+  practice mode only *Make it shorter* works; show it on the Apex banner text (step 5) if
+  there is time. Facts like hours, prices and reviews are never sent to the AI.
 
 ## If something goes wrong
 

@@ -77,3 +77,29 @@ def test_local_business_says_where_to_find_it(monkeypatch):
     req = {**REQUEST, "business": {"name": "Pulse", "type": "B2C", "industry": "fitness"}}
     res = client(monkeypatch).post("/v1/draft", json=req, headers={"X-Service-Key": KEY})
     assert res.json()["slots"]["/::home-hero::text"].endswith("Find us in Tamil Nadu.")
+
+
+REWRITE = {
+    "business": REQUEST["business"],
+    "facts": REQUEST["facts"],
+    "page": "Home",
+    "sectionType": "hero",
+    "fields": [
+        {"key": "title", "label": "Headline", "maxLength": 120, "current": "Seals"},
+        {"key": "text", "label": "Text", "maxLength": 400,
+         "current": "We make hydraulic seals and gaskets. We work across Tamil Nadu."},
+    ],
+}
+
+
+def test_practice_rewrite_can_make_text_shorter(monkeypatch):
+    res = client(monkeypatch).post("/v1/rewrite", json={**REWRITE, "instruction": "Make this shorter"}, headers={"X-Service-Key": KEY})
+    body = res.json()
+    assert body["fields"]["text"] == "We make hydraulic seals and gaskets."
+    assert body["note"] == "" and body["practice"] is True
+
+
+def test_practice_rewrite_explains_what_it_cannot_do(monkeypatch):
+    res = client(monkeypatch).post("/v1/rewrite", json={**REWRITE, "instruction": "Sound friendlier"}, headers={"X-Service-Key": KEY})
+    assert res.json()["fields"] == {}
+    assert "only make text shorter" in res.json()["note"]

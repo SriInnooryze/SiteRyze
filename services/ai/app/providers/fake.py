@@ -7,8 +7,8 @@ end today. Its text is plain on purpose and never adds a fact.
 
 import re
 
-from ..models import DraftReply, DraftRequest, Facts, Slot, Usage
-from ..prompt import build_prompt, estimate_tokens
+from ..models import DraftReply, DraftRequest, Facts, RewriteReply, RewriteRequest, Slot, Usage
+from ..prompt import build_prompt, build_rewrite_prompt, estimate_tokens
 
 BUTTON = {"enquiries": "Send an enquiry", "quotes": "Request a quote", "bookings": "Book a visit", "calls": "Call us"}
 CTA_HEADING = {
@@ -42,6 +42,32 @@ def clip(text: str, limit: int) -> str:
     return cut + "…"
 
 
+SHORTER = re.compile(r"\b(short|shorter|shorten|cut|trim|brief|briefer|concise|less text|fewer words)\b", re.I)
+PRACTICE_NOTE = (
+    "Practice mode can only make text shorter. Once the AI provider is switched on, "
+    "you can ask for any change, like a friendlier tone or simpler words."
+)
+
+
+def shorten(text: str) -> str:
+    """Keeps the first sentence; a single long sentence loses its last clause."""
+    t = re.sub(r"\s+", " ", text).strip()
+    sentences = re.split(r"(?<=[.!?])\s+", t)
+    if len(sentences) > 1:
+        return sentences[0]
+    words = t.split(" ")
+    if len(words) <= 8:
+        return t
+    # Cut at the last comma or "and" in the first two-thirds, else at two-thirds.
+    head = " ".join(words[: max(6, len(words) * 2 // 3)])
+    for mark in (", ", " and "):
+        if mark in head:
+            head = head.rsplit(mark, 1)[0]
+            break
+    end = "." if t.endswith(".") else ""
+    return head.rstrip(",;:- ") + end
+
+
 def lower_first(text: str) -> str:
     """"Plant teams" -> "plant teams" mid-sentence; leaves "IT teams" and "CNC shops" alone."""
     return text[0].lower() + text[1:] if len(text) > 1 and text[1].islower() else text
@@ -66,6 +92,22 @@ class FakeProvider:
                 inputTokens=estimate_tokens(system + user),
                 outputTokens=estimate_tokens(" ".join(out.values())),
             ),
+            provider=self.name,
+            model=self.model,
+            practice=self.practice,
+        )
+
+    def rewrite(self, req: RewriteRequest) -> RewriteReply:
+        system, user = build_rewrite_prompt(req)
+        if SHORTER.search(req.instruction):
+            fields = {f.key: shorten(f.current) for f in req.fields if f.current}
+            note = ""
+        else:
+            fields, note = {}, PRACTICE_NOTE
+        return RewriteReply(
+            fields=fields,
+            note=note,
+            usage=Usage(inputTokens=estimate_tokens(system + user), outputTokens=estimate_tokens(" ".join(fields.values()))),
             provider=self.name,
             model=self.model,
             practice=self.practice,

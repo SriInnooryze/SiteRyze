@@ -36,6 +36,7 @@ export interface AiStatus {
   /** The AI writer answers right now. */
   online: boolean;
   draftsLeftToday: number;
+  rewritesLeftToday: number;
   tokensLeftThisMonth: number;
 }
 
@@ -46,4 +47,20 @@ export interface AiDraftResult {
   /** True while the stand-in writer is used (no AI provider approved yet). */
   practice: boolean;
   draftsLeftToday: number;
+}
+
+export interface RewriteChange {
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+}
+
+export interface AiRewriteResult {
+  changes: RewriteChange[];
+  skipped: { label: string; reason: string }[];
+  /** From the AI, e.g. what practice mode cannot do. */
+  note: string;
+  practice: boolean;
+  rewritesLeftToday: number;
 }

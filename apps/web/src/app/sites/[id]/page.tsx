@@ -8,6 +8,8 @@ import {
   moveItem,
   newPage,
   pageSeo,
+  rewriteFields,
+  setRewriteField,
   seoChecklist,
   slugFor,
   uniqueSlug,
@@ -27,6 +29,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiDraftDialog, useAiStatus } from "@/components/editor/AiDraftDialog";
+import { AiEditBox } from "@/components/editor/AiEditBox";
 import { PublishReviewDialog } from "@/components/editor/PublishReviewDialog";
 import { PageSettings, SectionForm } from "@/components/editor/SectionForm";
 import { ThemePanel } from "@/components/editor/ThemePanel";
@@ -40,7 +43,7 @@ import { confirmDialog, toast } from "@/components/ui/feedback";
 import { api, errorMessage } from "@/lib/api";
 import { siteUrl } from "@/lib/media";
 import { SECTION_META } from "@/lib/sectionMeta";
-import type { AiDraftResult, SiteDetail } from "@/lib/types";
+import type { AiDraftResult, RewriteChange, SiteDetail } from "@/lib/types";
 
 export default function EditorPage() {
   return (
@@ -259,6 +262,29 @@ function Editor() {
 
   const updatePage = (next: Page, kind: "typing" | "action" = "action") => change({ ...content!, pages: content!.pages.map((p, i) => (i === pageIndex ? next : p)) }, kind);
   const updateSections = (sections: Section[], kind: "typing" | "action" = "action") => updatePage({ ...page, sections }, kind);
+
+  /**
+   * Applies the AI's suggested wording to the selected section as one undoable step.
+   * A field the owner changed while the AI was working keeps the owner's text.
+   */
+  function applyRewrite(sectionId: string, changes: RewriteChange[]) {
+    const current = page.sections.find((s) => s.id === sectionId);
+    if (!current) return;
+    const fields = new Map(rewriteFields(current).map((f) => [f.key, f.current]));
+    let next = current;
+    let kept = 0;
+    for (const c of changes) {
+      if (fields.get(c.key) !== c.before) continue;
+      next = setRewriteField(next, c.key, c.after);
+      kept++;
+    }
+    if (kept === 0) {
+      toast.error("You changed this text while the AI was working, so nothing was replaced.");
+      return;
+    }
+    updateSections(page.sections.map((s) => (s.id === sectionId ? next : s)));
+    toast.success(kept === 1 ? "Change applied. Undo if you don't like it." : `${kept} changes applied. Undo if you don't like them.`);
+  }
 
   function addSection(type: SectionType) {
     const section = newSection(type, allSectionIds);
@@ -760,6 +786,9 @@ function Editor() {
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                {aiStatus.data?.available && (
+                  <AiEditBox key={`ai-${selected.id}`} siteId={site.id} section={selected} pageTitle={page.title} onApply={(changes) => applyRewrite(selected.id, changes)} />
+                )}
                 <SectionForm key={selected.id} section={selected} pages={content.pages.map((p) => ({ slug: p.slug, title: p.title }))} onChange={(next) => updateSections(page.sections.map((s) => (s.id === next.id ? next : s)), "typing")} />
               </div>
             </>

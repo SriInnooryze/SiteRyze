@@ -35,12 +35,16 @@ const lyingAi: AiClient = {
     slots["/::@seo::description"] = "<b>Seals</b> and gaskets.";
     return { slots, usage: { inputTokens: 900, outputTokens: 300 }, provider: "test", model: "test", practice: true };
   },
+  rewrite: async () => ({ fields: {}, note: "", usage: { inputTokens: 0, outputTokens: 0 }, provider: "test", model: "test", practice: true }),
   isOnline: async () => true,
 };
 
 /** Set up, but the service is not running. */
 const offlineAi: AiClient = {
   draft: async () => {
+    throw new AiOfflineError("not reachable");
+  },
+  rewrite: async () => {
     throw new AiOfflineError("not reachable");
   },
   isOnline: async () => false,

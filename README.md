@@ -265,8 +265,10 @@ lives in `prisma/schema.prisma`.
 - Stage 2: approve the AI provider (a Claude writer is built and off by default; set
   `AI_PROVIDER="claude"` and a key to switch it on). Confirm the real per-business limits and price per token, then
   fill `AiUsage.costEstimate`.
-- Stage 3: chat edits ("make this headline shorter"). They need the AI service, so they wait
-  for the AI provider. The visual editor itself is done (`apps/web/src/app/sites/[id]`).
+- Stage 3: chat edits are built ("Ask AI to change this section" in the editor, `/v1/rewrite`
+  in the AI service, rules in `packages/shared/src/aiRewrite.ts`). In practice mode they can
+  only make text shorter; any other request needs the AI provider switched on. Limit:
+  `AI_REWRITES_PER_DAY` (default 40) per business, sharing the monthly token allowance.
 - Stage 4 production: wildcard DNS and SSL for `*.siteryze.com`, hosting, and the email
   provider for enquiry alerts (alerts are built; pick a provider, set `MAIL_DRIVER="smtp"`,
   and set up SPF/DKIM for the `MAIL_FROM` domain so alerts don't land in spam).

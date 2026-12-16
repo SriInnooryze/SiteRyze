@@ -23,6 +23,8 @@ const envSchema = z.object({
   AI_SERVICE_KEY: z.string().optional(),
   // Cost limits per business. Drafts per rolling 24 hours, tokens per rolling 30 days.
   AI_DRAFTS_PER_DAY: z.coerce.number().int().min(0).default(5),
+  // Chat edits ("make this shorter") are small, so more are allowed.
+  AI_REWRITES_PER_DAY: z.coerce.number().int().min(0).default(40),
   AI_MONTHLY_TOKEN_LIMIT: z.coerce.number().int().min(0).default(200_000),
   // Email (enquiry alerts). "console" prints emails in this terminal; "smtp" sends them.
   MAIL_DRIVER: z.enum(["console", "smtp"]).default("console"),

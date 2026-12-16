@@ -1,4 +1,4 @@
-import { draftReplySchema, type DraftReply, type DraftRequest } from "@siteryze/shared";
+import { draftReplySchema, rewriteReplySchema, type DraftReply, type DraftRequest, type RewriteReply, type RewriteRequest } from "@siteryze/shared";
 import { env } from "../config/env";
 
 /**
@@ -8,6 +8,8 @@ import { env } from "../config/env";
  */
 export interface AiClient {
   draft(request: DraftRequest): Promise<DraftReply>;
+  /** Edit by chat: new wording for one section's fields. */
+  rewrite(request: RewriteRequest): Promise<RewriteReply>;
   /** True if the service answers its health check within a couple of seconds. */
   isOnline(): Promise<boolean>;
 }
@@ -31,13 +33,22 @@ class HttpAiClient implements AiClient {
   }
 
   async draft(request: DraftRequest) {
+    // The reply is checked like any outside input before we use a word of it.
+    return draftReplySchema.parse(await this.post("/v1/draft", request, 90_000));
+  }
+
+  async rewrite(request: RewriteRequest) {
+    return rewriteReplySchema.parse(await this.post("/v1/rewrite", request, 60_000));
+  }
+
+  private async post(path: string, body: unknown, timeoutMs: number): Promise<unknown> {
     let res: Response;
     try {
-      res = await fetch(new URL("/v1/draft", this.baseUrl), {
+      res = await fetch(new URL(path, this.baseUrl), {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Service-Key": this.key },
-        body: JSON.stringify(request),
-        signal: AbortSignal.timeout(90_000),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       // A timeout means it is running but slow; anything else (connection refused,
@@ -46,8 +57,7 @@ class HttpAiClient implements AiClient {
       throw new AiOfflineError(`AI service at ${this.baseUrl} is not reachable`, { cause: err });
     }
     if (!res.ok) throw new Error(`AI service returned ${res.status}`);
-    // The reply is checked like any outside input before we use a word of it.
-    return draftReplySchema.parse(await res.json());
+    return res.json();
   }
 }
 

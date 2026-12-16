@@ -8,7 +8,7 @@ loses that piece of text; it can never publish anything.
 
 import json
 
-from .models import DraftRequest
+from .models import DraftRequest, RewriteRequest
 
 RULES = """You write the first draft of a small-business website.
 
@@ -35,6 +35,36 @@ def build_prompt(req: DraftRequest) -> tuple[str, str]:
         f"SLOTS:\n{json.dumps(slots, ensure_ascii=False)}"
     )
     return RULES, user
+
+
+REWRITE_RULES = """You edit the wording of one section of a small-business website.
+
+Rules you must follow:
+- Do what the owner's INSTRUCTION asks, for the FIELDS listed. Change only what the
+  instruction is about; return a field unchanged if it does not apply to it.
+- Use ONLY facts from OWNER FACTS, the fields' current text and the instruction itself.
+  Do not invent clients, certifications, awards, prices, discounts, years, numbers,
+  results or guarantees. Do not add words like "best", "leading" or "trusted" unless
+  the owner used them.
+- Plain, clear English. No exclamation marks. Keep each field under its maxLength.
+- If the instruction asks for something you cannot do with these rules (for example
+  inventing a review or a price), leave the fields unchanged and say why in "note",
+  in one short sentence to the owner.
+- Reply with JSON only: {"fields": [{"key": "<key>", "text": "<text>"}, ...], "note": "<note or empty>"}
+"""
+
+
+def build_rewrite_prompt(req: RewriteRequest) -> tuple[str, str]:
+    """Returns (system, user) messages for a one-section rewrite."""
+    fields = [f.model_dump() for f in req.fields]
+    user = (
+        f"BUSINESS: {req.business.name} ({req.business.type}, {req.business.industry or 'industry not given'})\n\n"
+        f"OWNER FACTS:\n{json.dumps(req.facts.model_dump(), ensure_ascii=False, indent=1)}\n\n"
+        f"PAGE: {req.page}\nSECTION TYPE: {req.sectionType}\n\n"
+        f"FIELDS:\n{json.dumps(fields, ensure_ascii=False)}\n\n"
+        f"INSTRUCTION FROM THE OWNER:\n{req.instruction}"
+    )
+    return REWRITE_RULES, user
 
 
 def estimate_tokens(text: str) -> int:

@@ -79,3 +79,31 @@ class DraftReply(BaseModel):
     provider: str
     model: str
     practice: bool
+
+
+# ---------- Edit by chat: rewrite one section's wording ----------
+
+
+class RewriteField(BaseModel):
+    key: str = Field(max_length=200)
+    label: str = Field(max_length=200)
+    maxLength: int = Field(gt=0, le=2000)
+    current: str = Field(max_length=2000)
+
+
+class RewriteRequest(BaseModel):
+    business: Business
+    facts: Facts
+    instruction: str = Field(min_length=1, max_length=300)
+    page: str = Field(max_length=60)
+    sectionType: str = Field(max_length=40)
+    fields: list[RewriteField] = Field(min_length=1, max_length=40)
+
+
+class RewriteReply(BaseModel):
+    fields: dict[str, str]
+    note: str = ""
+    usage: Usage
+    provider: str
+    model: str
+    practice: bool
