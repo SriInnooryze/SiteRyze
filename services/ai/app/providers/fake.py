@@ -42,6 +42,11 @@ def clip(text: str, limit: int) -> str:
     return cut + "…"
 
 
+def lower_first(text: str) -> str:
+    """"Plant teams" -> "plant teams" mid-sentence; leaves "IT teams" and "CNC shops" alone."""
+    return text[0].lower() + text[1:] if len(text) > 1 and text[1].islower() else text
+
+
 def first_sentence(text: str) -> str:
     return re.split(r"(?<=[.!?])\s", sentence(text), maxsplit=1)[0]
 
@@ -71,8 +76,10 @@ class FakeProvider:
         name = req.business.name
         page = slot.context.page
         summary = sentence(f.summary)
-        who = f" for {f.audience.strip().rstrip('.')}" if f.audience.strip() else ""
-        where = sentence(f"We work across {f.area.strip()}") if f.area.strip() else ""
+        who = f" for {lower_first(f.audience.strip().rstrip('.'))}" if f.audience.strip() else ""
+        # A local business is visited ("Find us in Anna Nagar"); a supplier travels ("We work across Tamil Nadu").
+        place = "Find us in" if req.business.type == "B2C" else "We work across"
+        where = sentence(f"{place} {f.area.strip()}") if f.area.strip() else ""
 
         match slot.kind:
             case "heroTitle":

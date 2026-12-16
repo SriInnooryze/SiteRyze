@@ -1,8 +1,9 @@
 """Picks the writer named in AI_PROVIDER.
 
-Only "fake" exists until the AI provider and cost limits are approved. To add
-the real one: write a class with the same `draft()` method as FakeProvider
-(see base.py), send `build_prompt()` to the model, and register it below.
+"fake" (default): the stand-in practice writer, no AI calls and no cost.
+"claude": Claude through the Anthropic API; needs ANTHROPIC_API_KEY (see claude.py).
+Another provider: write a class with the same `draft()` method (see base.py),
+send `build_prompt()` to the model, and register it below.
 """
 
 import os
@@ -10,7 +11,16 @@ import os
 from .base import DraftProvider
 from .fake import FakeProvider
 
-PROVIDERS: dict[str, type] = {"fake": FakeProvider}
+
+
+def _claude() -> DraftProvider:
+    # Imported only when chosen, so practice mode works without the Anthropic SDK.
+    from .claude import ClaudeProvider
+
+    return ClaudeProvider()
+
+
+PROVIDERS = {"fake": FakeProvider, "claude": _claude}
 
 
 def get_provider() -> DraftProvider:

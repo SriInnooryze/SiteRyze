@@ -64,3 +64,16 @@ def test_unknown_provider_fails_loudly(monkeypatch):
 
     with pytest.raises(RuntimeError):
         get_provider()
+
+
+def test_audience_reads_naturally_mid_sentence():
+    from app.providers.fake import lower_first
+
+    assert lower_first("Plant maintenance teams") == "plant maintenance teams"
+    assert lower_first("IT teams") == "IT teams"
+
+
+def test_local_business_says_where_to_find_it(monkeypatch):
+    req = {**REQUEST, "business": {"name": "Pulse", "type": "B2C", "industry": "fitness"}}
+    res = client(monkeypatch).post("/v1/draft", json=req, headers={"X-Service-Key": KEY})
+    assert res.json()["slots"]["/::home-hero::text"].endswith("Find us in Tamil Nadu.")

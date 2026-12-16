@@ -20,7 +20,8 @@ Rules you must follow:
 - Write in the requested tone. Plain, clear English. No exclamation marks.
 - Fill every slot listed in SLOTS. Keep each one under its maxLength.
 - For serviceDescription slots, describe only that service, using the owner's notes.
-- Reply with JSON only: {"slots": {"<key>": "<text>", ...}}
+- If the facts give you nothing true to write for a slot, leave that slot out.
+- Reply with JSON only: {"slots": [{"key": "<key>", "text": "<text>"}, ...]}
 """
 
 
