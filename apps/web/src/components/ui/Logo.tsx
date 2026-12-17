@@ -1,5 +1,5 @@
 /** SiteRyze wordmark in the LeadRyze family style: teal mark, "Site" dark, "Ryze" teal, optional tagline. */
-export function Logo({ size = "md", light = false, tagline = false }: { size?: "md" | "lg"; light?: boolean; tagline?: boolean }) {
+export function Logo({ size = "md", light = false, tagline = false, iconOnly = false }: { size?: "md" | "lg"; light?: boolean; tagline?: boolean; iconOnly?: boolean }) {
   const tile = size === "lg" ? "h-11 w-11 rounded-2xl" : "h-8 w-8 rounded-xl";
   const text = size === "lg" ? "text-[1.7rem]" : "text-lg";
   return (
@@ -7,6 +7,7 @@ export function Logo({ size = "md", light = false, tagline = false }: { size?: "
       <span className={`brand-gradient flex shrink-0 items-center justify-center text-white ${tile}`} aria-hidden>
         <Mark className={size === "lg" ? "h-6 w-6" : "h-[1.1rem] w-[1.1rem]"} />
       </span>
+      {!iconOnly && (
       <span className="flex flex-col leading-none">
         <span className={`font-display font-extrabold tracking-tight ${text} ${light ? "text-white" : "text-ink"}`}>
           Site<span className={light ? "text-brand-200" : "text-brand-600"}>Ryze</span>
@@ -15,6 +16,7 @@ export function Logo({ size = "md", light = false, tagline = false }: { size?: "
           <span className={`mt-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] ${light ? "text-white/70" : "text-slate-500"}`}>Websites that work for you</span>
         )}
       </span>
+      )}
     </span>
   );
 }

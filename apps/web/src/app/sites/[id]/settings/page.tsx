@@ -31,7 +31,7 @@ function SiteSettings() {
   const live = Boolean(site.publishedVersionId);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
         <Link href={`/sites/${site.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-ink">
           <ArrowLeft className="h-4 w-4" /> Back to editor

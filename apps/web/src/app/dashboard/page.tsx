@@ -1,27 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Eye, Globe, LayoutTemplate, PenLine, Plus, Settings } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Globe, Image as ImageIcon, Inbox, LayoutTemplate, MailWarning, PenLine, Plus, Rocket, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useEnquiryCounts } from "@/components/AppShell";
 import { NewSiteDialog } from "@/components/dashboard/NewSiteDialog";
-import { SiteThumb } from "@/components/dashboard/SiteThumb";
-import { LogoCard } from "@/components/LogoCard";
+import { SitesGrid, siteState, useSites } from "@/components/dashboard/SitesGrid";
 import { AppShell } from "@/components/RequireAuth";
 import { api } from "@/lib/api";
-import { siteUrl } from "@/lib/media";
 import { useAuth } from "@/store/auth";
-
-interface SiteSummary {
-  id: string;
-  name: string;
-  subdomain: string;
-  layoutKey: string;
-  theme: { primary: string; accent: string; corners: string };
-  draftVersionId: string | null;
-  publishedVersionId: string | null;
-  updatedAt: string;
-}
 
 export default function DashboardPage() {
   return (
@@ -31,112 +19,164 @@ export default function DashboardPage() {
   );
 }
 
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+};
+
+/** Card colours, matching LeadRyze's metric cards. */
+const TONES = {
+  teal: { tile: "bg-brand-50 text-brand-600", line: "bg-brand-500" },
+  indigo: { tile: "bg-indigo-50 text-indigo-500", line: "bg-indigo-400" },
+  violet: { tile: "bg-violet-50 text-violet-500", line: "bg-violet-400" },
+  green: { tile: "bg-emerald-50 text-emerald-600", line: "bg-emerald-500" },
+} as const;
+
+function Metric({ title, hint, value, icon: Icon, tone, href, footer }: { title: string; hint: string; value: number | string; icon: LucideIcon; tone: keyof typeof TONES; href: string; footer: string }) {
+  const t = TONES[tone];
+  return (
+    <Link href={href} className="card group relative flex flex-col overflow-hidden p-6 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lg">
+      <span className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-slate-50" aria-hidden />
+      <div className="relative flex items-start gap-4">
+        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${t.tile}`}>
+          <Icon className="h-5 w-5" strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold uppercase tracking-[0.08em] text-slate-700">{title}</p>
+          <p className="mt-0.5 text-[13px] text-slate-500">{hint}</p>
+        </div>
+      </div>
+      <div className="relative mt-6 flex items-end justify-between gap-4">
+        <p className="font-display text-4xl font-extrabold tracking-tight text-ink">{value}</p>
+        <span className={`mb-2 h-0.5 w-24 rounded-full ${t.line}`} aria-hidden />
+      </div>
+      <div className="relative mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-[13px]">
+        <span className="text-slate-500">{footer}</span>
+        <span className="flex items-center gap-1 font-semibold text-brand-600 group-hover:underline">
+          View <ArrowRight className="h-3.5 w-3.5" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 function Dashboard() {
-  const user = useAuth((s) => s.user);
-  const sites = useQuery({ queryKey: ["sites"], queryFn: async () => (await api.get<SiteSummary[]>("/sites")).data });
+  const { user, business } = useAuth();
+  const sites = useSites();
+  const enquiries = useEnquiryCounts();
+  const brand = useQuery({ queryKey: ["business"], queryFn: async () => (await api.get<{ logoMediaId: string | null }>("/business")).data });
   const [creating, setCreating] = useState(false);
   const firstName = user?.name.split(" ")[0];
+
+  const list = sites.data ?? [];
+  const liveCount = list.filter((s) => siteState(s) !== "draft").length;
+  const unread = enquiries.data?.unreadCount ?? 0;
+  const total = enquiries.data?.items.length ?? 0;
+
+  type Todo = { key: string; icon: LucideIcon; tone: string; text: string; action: string; href: string };
+  const todos: Todo[] = [];
+  if (unread) todos.push({ key: "unread", icon: MailWarning, tone: "bg-rose-50 text-rose-600", text: `${unread} enquir${unread === 1 ? "y is" : "ies are"} waiting for a reply`, action: "Open inbox", href: "/enquiries" });
+  for (const s of list) {
+    const st = siteState(s);
+    if (st === "draft") todos.push({ key: s.id, icon: Rocket, tone: "bg-amber-50 text-amber-600", text: `${s.name} isn't live yet. Check it and publish when it's ready.`, action: "Open editor", href: `/sites/${s.id}` });
+    if (st === "changed") todos.push({ key: s.id, icon: PenLine, tone: "bg-amber-50 text-amber-600", text: `${s.name} has edits that aren't live yet.`, action: "Review & publish", href: `/sites/${s.id}` });
+  }
+  if (brand.data && !brand.data.logoMediaId) todos.push({ key: "logo", icon: ImageIcon, tone: "bg-brand-50 text-brand-600", text: "Add your logo so it shows on every website.", action: "Add logo", href: "/brand" });
 
   return (
     <div className="space-y-10">
       {/* Greeting */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-8 shadow-card sm:p-10">
-        <div className="absolute inset-y-0 right-0 hidden w-1/2 bg-[radial-gradient(28rem_18rem_at_100%_0%,theme(colors.brand.50),transparent_70%)] sm:block" aria-hidden />
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-brand-700">Welcome back{firstName ? `, ${firstName}` : ""}</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
-              Your websites, <span className="text-brand-600">ready to grow.</span>
+      <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">
+              {greeting()}
+              {firstName && (
+                <>
+                  , <span className="text-brand-600">{firstName}</span>
+                </>
+              )}
             </h1>
-            <p className="mt-2 max-w-lg text-slate-600">Create a site from a layout, make it yours in the editor, and publish when it's ready.</p>
+            {business && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {business.name}
+              </span>
+            )}
           </div>
-          <button onClick={() => setCreating(true)} className="btn self-start px-5 py-3 sm:self-auto">
-            <Plus className="h-4 w-4" /> New website
-          </button>
+          <p className="mt-2 text-slate-500">Your websites and enquiries at a glance</p>
+        </div>
+        <button onClick={() => setCreating(true)} className="btn self-start px-5 py-3 sm:self-auto">
+          <Plus className="h-4 w-4" /> New website
+        </button>
+      </section>
+
+      {/* Metrics */}
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-600">
+            Websites &amp; enquiries <span className="ml-1 font-medium normal-case tracking-normal text-slate-500">(all time)</span>
+          </p>
+          <p className="hidden text-sm text-slate-500 sm:block">Click a card to open it</p>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <Metric title="Websites" hint="All your sites" value={sites.isLoading ? "–" : list.length} icon={LayoutTemplate} tone="teal" href="/websites" footer="Drafts and live sites" />
+          <Metric title="Live sites" hint="Published on SiteRyze" value={sites.isLoading ? "–" : liveCount} icon={Globe} tone="indigo" href="/websites" footer="Visible to customers" />
+          <Metric title="Enquiries" hint="From your website forms" value={enquiries.isLoading ? "–" : total} icon={Inbox} tone="violet" href="/enquiries" footer="All messages received" />
+          <Metric title="Unread" hint="Waiting for a reply" value={enquiries.isLoading ? "–" : unread} icon={MailWarning} tone="green" href="/enquiries" footer="Reply by email" />
         </div>
       </section>
 
-      {/* Sites */}
+      {/* Attention */}
+      <section className="card p-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-500">
+              <AlertTriangle className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <div>
+              <h2 className="text-lg font-extrabold">Needs your attention</h2>
+              <p className="text-[13px] text-slate-500">Things to do so your websites keep working for you</p>
+            </div>
+          </div>
+          {todos.length > 0 && <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-600">{todos.length} to do</span>}
+        </div>
+        {sites.isLoading ? (
+          <div className="mt-5 h-16 animate-pulse rounded-xl bg-slate-100" />
+        ) : todos.length === 0 ? (
+          <p className="mt-5 flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+            <CheckCircle2 className="h-4 w-4" /> All caught up. Your sites are live and every enquiry has been read.
+          </p>
+        ) : (
+          <ul className="mt-5 divide-y divide-slate-100">
+            {todos.map(({ key, icon: Icon, tone, text, action, href }) => (
+              <li key={key} className="flex items-center gap-4 py-3">
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+                <p className="min-w-0 flex-1 text-sm text-slate-700">{text}</p>
+                <Link href={href} className="btn-outline btn-sm shrink-0">
+                  {action}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Recent websites */}
       <section>
         <div className="mb-4 flex items-end justify-between">
           <div>
-            <h2 className="text-xl font-extrabold">Your websites</h2>
-            <p className="text-sm text-slate-500">{sites.data ? `${sites.data.length} site${sites.data.length === 1 ? "" : "s"}` : " "}</p>
+            <h2 className="text-xl font-extrabold">Recent websites</h2>
+            <p className="text-sm text-slate-500">The sites you edited last</p>
           </div>
+          {list.length > 3 && (
+            <Link href="/websites" className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">
+              View all <ArrowRight className="h-4 w-4" />
+            </Link>
+          )}
         </div>
-
-        {sites.isLoading && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="card h-72 animate-pulse bg-slate-100" />
-            ))}
-          </div>
-        )}
-
-        {sites.data?.length === 0 && (
-          <div className="card flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-              <LayoutTemplate className="h-6 w-6" />
-            </span>
-            <h3 className="mt-4 text-lg font-extrabold">No websites yet</h3>
-            <p className="mt-1 max-w-sm text-sm text-slate-600">Start from a layout made for your industry. It takes less than a minute.</p>
-            <button className="btn mt-5" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" /> Create your first website
-            </button>
-          </div>
-        )}
-
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {sites.data?.map((s) => {
-            const live = Boolean(s.publishedVersionId);
-            const changed = live && s.publishedVersionId !== s.draftVersionId;
-            return (
-              <article key={s.id} className="card group flex flex-col p-4 transition hover:-translate-y-0.5 hover:border-brand-200">
-                <Link href={`/sites/${s.id}`} aria-label={`Edit ${s.name}`}>
-                  <SiteThumb theme={s.theme} title={s.name} />
-                </Link>
-                <div className="mt-4 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="truncate font-bold">{s.name}</h3>
-                    {live ? (
-                      <a href={siteUrl(s.subdomain)} target="_blank" rel="noreferrer" className="flex items-center gap-1 truncate text-xs text-brand-700 hover:underline">
-                        <Globe className="h-3 w-3" /> {s.subdomain}.siteryze.com
-                      </a>
-                    ) : (
-                      <p className="flex items-center gap-1 truncate text-xs text-slate-500">
-                        <Globe className="h-3 w-3" /> {s.subdomain}.siteryze.com
-                      </p>
-                    )}
-                  </div>
-                  {live ? <span className={changed ? "badge-warn" : "badge-live"}>{changed ? "Unpublished edits" : "Live"}</span> : <span className="badge-draft">Draft</span>}
-                </div>
-                <p className="mt-1 text-xs text-slate-400">Edited {new Date(s.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p>
-                <div className="mt-4 flex gap-2">
-                  <Link href={`/sites/${s.id}`} className="btn flex-1 py-2">
-                    <PenLine className="h-4 w-4" /> Edit
-                  </Link>
-                  <Link href={`/preview/${s.id}`} className="btn-outline py-2" aria-label="Preview">
-                    <Eye className="h-4 w-4" />
-                  </Link>
-                  <Link href={`/sites/${s.id}/settings`} className="btn-outline py-2" aria-label="Site settings" title="Site settings">
-                    <Settings className="h-4 w-4" />
-                  </Link>
-                  {live && (
-                    <a href={siteUrl(s.subdomain)} target="_blank" rel="noreferrer" className="btn-outline py-2" aria-label="View live site" title="View live site">
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Brand */}
-      <section>
-        <h2 className="mb-4 text-xl font-extrabold">Brand</h2>
-        <LogoCard />
+        <SitesGrid sites={[...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3)} loading={sites.isLoading} onCreate={() => setCreating(true)} />
       </section>
 
       {creating && <NewSiteDialog onClose={() => setCreating(false)} />}

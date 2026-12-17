@@ -77,8 +77,9 @@ function Enquiries() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold">Enquiries</h1>
-          <p className="text-slate-600">Messages from the contact forms on your live websites.</p>
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-600">Engage</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.02em]">Enquiries</h1>
+          <p className="mt-1 text-slate-500">Messages from the contact forms on your live websites.</p>
         </div>
         <div className="flex rounded-xl bg-slate-100 p-1">
           {(["all", "unread"] as const).map((f) => (
