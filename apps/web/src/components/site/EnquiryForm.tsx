@@ -55,7 +55,7 @@ export function EnquiryForm({ formId, fields, buttonText, subdomain }: { formId:
   if (state === "sent") {
     return (
       <div className="flex flex-col items-center justify-center gap-3 bg-white p-10 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full text-2xl text-white" style={{ background: "var(--accent)" }}>
+        <span className="flex h-14 w-14 items-center justify-center rounded-full text-2xl text-white" style={{ background: "var(--accent-ink)" }}>
           ✓
         </span>
         <p className="text-xl font-extrabold">Thank you!</p>
@@ -77,23 +77,23 @@ export function EnquiryForm({ formId, fields, buttonText, subdomain }: { formId:
         const label = (
           <>
             {f.label}
-            {f.required && <span className="ml-0.5 text-rose-500">*</span>}
+            {f.required && <span className="ml-0.5 text-rose-700" aria-hidden>*</span>}
           </>
         );
         return (
           <div key={f.id} className="space-y-1.5">
             {f.type === "checkbox" ? (
               <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-slate-700">
-                <input name={f.id} type="checkbox" className="mt-0.5 h-4 w-4" disabled={!live} aria-describedby={describedBy} />
+                <input name={f.id} type="checkbox" className="mt-0.5 h-4 w-4" disabled={!live} aria-describedby={describedBy} aria-required={f.required || undefined} />
                 <span>{label}</span>
               </label>
             ) : (
               <label className="block space-y-1.5">
                 <span className="text-sm font-semibold text-slate-700">{label}</span>
                 {f.type === "textarea" ? (
-                  <textarea name={f.id} rows={4} maxLength={2000} className={inputCls(f.id)} style={radius} disabled={!live} aria-describedby={describedBy} aria-invalid={Boolean(fieldErrors[f.id])} />
+                  <textarea name={f.id} rows={4} maxLength={2000} className={inputCls(f.id)} style={radius} disabled={!live} aria-describedby={describedBy} aria-required={f.required || undefined} aria-invalid={Boolean(fieldErrors[f.id])} />
                 ) : f.type === "select" ? (
-                  <select name={f.id} defaultValue="" className={inputCls(f.id)} style={radius} disabled={!live} aria-describedby={describedBy} aria-invalid={Boolean(fieldErrors[f.id])}>
+                  <select name={f.id} defaultValue="" className={inputCls(f.id)} style={radius} disabled={!live} aria-describedby={describedBy} aria-required={f.required || undefined} aria-invalid={Boolean(fieldErrors[f.id])}>
                     <option value="" disabled>
                       Choose…
                     </option>
@@ -112,7 +112,7 @@ export function EnquiryForm({ formId, fields, buttonText, subdomain }: { formId:
                     className={inputCls(f.id)}
                     style={radius}
                     disabled={!live}
-                    aria-describedby={describedBy}
+                    aria-describedby={describedBy} aria-required={f.required || undefined}
                     aria-invalid={Boolean(fieldErrors[f.id])}
                   />
                 )}
@@ -143,7 +143,7 @@ export function EnquiryForm({ formId, fields, buttonText, subdomain }: { formId:
         type="submit"
         disabled={!live || state === "sending"}
         className="mt-2 inline-flex w-full items-center justify-center px-6 py-3.5 font-bold text-white shadow-lg transition hover:brightness-110 disabled:cursor-default"
-        style={{ background: "var(--accent)", borderRadius: "var(--radius-sm)" }}
+        style={{ background: "var(--accent-ink)", borderRadius: "var(--radius-sm)" }}
       >
         {state === "sending" ? "Sending…" : buttonText}
       </button>

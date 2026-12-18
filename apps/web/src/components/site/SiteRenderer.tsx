@@ -1,5 +1,6 @@
 import { showsOnLiveSite, type Page, type Section } from "@siteryze/shared";
 import type { CSSProperties, ReactNode } from "react";
+import { readableOnWhite } from "@/lib/contrast";
 import { mediaUrl } from "@/lib/media";
 import { EnquiryForm } from "./EnquiryForm";
 
@@ -48,8 +49,11 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
   // Sites made before banner styles existed keep a dark photo banner, the closest to their old look.
   const heroStyle: HeroStyle = theme.hero === "split" || theme.hero === "band" ? theme.hero : "photo";
   const style = {
-    "--primary": theme.primary ?? "#111827",
+    // Owners can pick light brand colours; text on or in them uses a shade that stays readable,
+    // with a margin so it also passes on the light grey section backgrounds.
+    "--primary": readableOnWhite(theme.primary ?? "#111827", 4.8),
     "--accent": theme.accent ?? "#8b5cf6",
+    "--accent-ink": readableOnWhite(theme.accent ?? "#8b5cf6", 4.8),
     "--radius": theme.corners === "square" ? "4px" : "18px",
     "--radius-sm": theme.corners === "square" ? "2px" : "10px",
     fontFamily: theme.font === "serif" ? "Georgia, 'Times New Roman', serif" : "var(--font-sans), system-ui, sans-serif",
@@ -88,7 +92,7 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
               <Nav
                 slug={contactPage.slug}
                 className="ml-2 hidden px-4 py-2 text-sm font-bold text-white transition hover:brightness-110 @2xl:inline-block"
-                style={{ background: "var(--accent)", borderRadius: "var(--radius-sm)" }}
+                style={{ background: "var(--accent-ink)", borderRadius: "var(--radius-sm)" }}
               >
                 Get in touch
               </Nav>
@@ -97,6 +101,7 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
         </div>
       </nav>
 
+      <main>
       {page.sections.map((s) =>
         onSelectSection ? (
           <div
@@ -110,6 +115,7 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
           <SectionView key={s.id} section={s} mode={mode} subdomain={subdomain} Nav={Nav} hero={heroStyle} />
         ),
       )}
+      </main>
 
       {/* Footer */}
       <footer className="text-white" style={{ background: "var(--primary)" }}>
@@ -155,7 +161,7 @@ function SectionView({ section, mode, subdomain, Nav, hero }: { section: Section
 /** A small label above section headings. */
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-3 block text-xs font-bold uppercase tracking-[0.14em]" style={{ color: "var(--accent)" }}>
+    <span className="mb-3 block text-xs font-bold uppercase tracking-[0.14em]" style={{ color: "var(--accent-ink)" }}>
       {children}
     </span>
   );
@@ -182,7 +188,7 @@ function HeroButton({ text, light }: { text: string; light?: boolean }) {
   return (
     <span
       className="mt-8 inline-flex items-center gap-2 px-6 py-3.5 text-base font-bold transition hover:brightness-110"
-      style={light ? { background: "white", color: "var(--primary)", borderRadius: "var(--radius-sm)" } : { background: "var(--accent)", color: "white", borderRadius: "var(--radius-sm)" }}
+      style={light ? { background: "white", color: "var(--primary)", borderRadius: "var(--radius-sm)" } : { background: "var(--accent-ink)", color: "white", borderRadius: "var(--radius-sm)" }}
     >
       {text} <span aria-hidden>→</span>
     </span>
@@ -241,7 +247,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
           {c.imageId && (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={mediaUrl(c.imageId)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={mediaUrl(c.imageId)} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
               <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--primary) 92%, transparent) 0%, color-mix(in srgb, var(--primary) 70%, transparent) 55%, color-mix(in srgb, var(--primary) 25%, transparent) 100%)" }} />
             </>
           )}
@@ -270,7 +276,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
               {(c.items.length ? c.items : [null, null, null]).map((item, i) =>
                 item ? (
                   <div key={i} className="border-t-[3px] bg-white p-6 ring-1 ring-black/5 transition hover:ring-black/10" style={{ borderRadius: "var(--radius-sm)", borderTopColor: "var(--accent)" }}>
-                    <span className="text-sm font-bold tabular-nums text-slate-400">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="text-sm font-bold tabular-nums text-slate-500">{String(i + 1).padStart(2, "0")}</span>
                     <h3 className="mt-2 text-lg font-bold" style={{ color: "var(--primary)" }}>{item.title}</h3>
                     {item.description && <p className="mt-2 text-slate-600">{item.description}</p>}
                   </div>
@@ -297,7 +303,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
               <ul className="space-y-3">
                 {c.highlights.map((h, i) => (
                   <li key={i} className="flex items-start gap-3 bg-slate-50 p-4 ring-1 ring-black/5" style={{ borderRadius: "var(--radius-sm)" }}>
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: "var(--accent)" }}>
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: "var(--accent-ink)" }}>
                       ✓
                     </span>
                     <span className="font-semibold">{h}</span>
@@ -323,7 +329,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 : images.map((img, i) => (
                     <figure key={`${img.imageId}-${i}`} className={`group relative overflow-hidden ${i === 0 ? "col-span-2 @3xl:col-span-1 @3xl:row-span-2" : ""}`} style={{ borderRadius: "var(--radius)" }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={mediaUrl(img.imageId)} alt={img.caption} className="h-full min-h-48 w-full object-cover transition duration-500 group-hover:scale-105" />
+                      <img src={mediaUrl(img.imageId)} alt={img.caption} loading="lazy" decoding="async" className="h-full min-h-48 w-full object-cover transition duration-500 group-hover:scale-105" />
                       {img.caption && <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-sm font-semibold text-white">{img.caption}</figcaption>}
                     </figure>
                   ))}
@@ -382,12 +388,12 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 ? [0, 1, 2].map((i) => <div key={i} className="h-44 border-2 border-dashed border-slate-200" style={{ borderRadius: "var(--radius)" }} />)
                 : c.items.map((t, i) => (
                     <figure key={i} className="relative flex flex-col bg-slate-50 p-6 ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
-                      <span className="absolute right-5 top-2 font-serif text-6xl leading-none opacity-20" style={{ color: "var(--accent)" }}>
+                      <span aria-hidden className="absolute right-5 top-2 font-serif text-6xl leading-none opacity-20" style={{ color: "var(--accent)" }}>
                         &ldquo;
                       </span>
                       <blockquote className="flex-1 text-lg leading-relaxed text-slate-700">&ldquo;{t.quote}&rdquo;</blockquote>
                       <figcaption className="mt-5 flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: "var(--accent)" }}>
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: "var(--accent-ink)" }}>
                           {t.name.slice(0, 1).toUpperCase()}
                         </span>
                         <span>
@@ -423,7 +429,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                       style={{ borderRadius: "var(--radius)", ...(plan.highlighted ? { outline: "2px solid var(--accent)" } : {}) }}
                     >
                       {plan.highlighted && (
-                        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "var(--accent)" }}>
+                        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: "var(--accent-ink)" }}>
                           Most popular
                         </span>
                       )}
@@ -439,7 +445,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                           .filter((f) => f.trim())
                           .map((f, j) => (
                             <li key={j} className="flex items-start gap-2 text-slate-700">
-                              <span className="font-bold" style={{ color: "var(--accent)" }}>
+                              <span className="font-bold" style={{ color: "var(--accent-ink)" }}>
                                 ✓
                               </span>
                               {f}
@@ -451,7 +457,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                           className="mt-7 inline-flex w-full items-center justify-center px-5 py-3 font-bold"
                           style={
                             plan.highlighted
-                              ? { background: "var(--accent)", color: "white", borderRadius: "var(--radius-sm)" }
+                              ? { background: "var(--accent-ink)", color: "white", borderRadius: "var(--radius-sm)" }
                               : { border: "2px solid var(--primary)", color: "var(--primary)", borderRadius: "var(--radius-sm)" }
                           }
                         >
@@ -483,7 +489,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                     <details key={i} className="group bg-slate-50 ring-1 ring-black/5 open:bg-white open:shadow-lg" style={{ borderRadius: "var(--radius-sm)" }}>
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold [&::-webkit-details-marker]:hidden">
                         {q.question}
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg leading-none text-white transition group-open:rotate-45" style={{ background: "var(--accent)" }}>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg leading-none text-white transition group-open:rotate-45" style={{ background: "var(--accent-ink)" }}>
                           +
                         </span>
                       </summary>
@@ -535,15 +541,15 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                     <figure key={i} className="overflow-hidden bg-slate-50 ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
                       {p.imageId ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={mediaUrl(p.imageId)} alt={p.name} className="aspect-square w-full object-cover" />
+                        <img src={mediaUrl(p.imageId)} alt={p.name} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
                       ) : (
-                        <div className="flex aspect-square w-full items-center justify-center text-4xl font-extrabold text-white" style={{ background: "var(--accent)" }}>
+                        <div className="flex aspect-square w-full items-center justify-center text-4xl font-extrabold text-white" style={{ background: "var(--accent-ink)" }}>
                           {p.name.slice(0, 1).toUpperCase()}
                         </div>
                       )}
                       <figcaption className="p-4">
                         <span className="block font-bold">{p.name}</span>
-                        {p.role && <span className="block text-sm font-semibold" style={{ color: "var(--accent)" }}>{p.role}</span>}
+                        {p.role && <span className="block text-sm font-semibold" style={{ color: "var(--accent-ink)" }}>{p.role}</span>}
                         {p.bio && <span className="mt-2 block text-sm text-slate-600">{p.bio}</span>}
                       </figcaption>
                     </figure>
@@ -567,7 +573,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
               {(c.items.length ? c.items : [null, null, null, null]).map((step, i) =>
                 step ? (
                   <li key={i} className="relative bg-white p-6 shadow-sm ring-1 ring-black/5" style={{ borderRadius: "var(--radius)" }}>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full text-base font-extrabold text-white" style={{ background: "var(--accent)" }}>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full text-base font-extrabold text-white" style={{ background: "var(--accent-ink)" }}>
                       {i + 1}
                     </span>
                     <h3 className="mt-4 text-lg font-bold">{step.title}</h3>
@@ -595,10 +601,10 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
               <dl className="mt-6 space-y-5">
                 {c.address && (
                   <div>
-                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Address</dt>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Address</dt>
                     <dd className="mt-1 whitespace-pre-line text-lg">{c.address}</dd>
                     {mapLink && (
-                      <a href={mapLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-bold underline" style={{ color: "var(--accent)" }}>
+                      <a href={mapLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-bold underline" style={{ color: "var(--accent-ink)" }}>
                         Open in Google Maps ↗
                       </a>
                     )}
@@ -606,7 +612,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 )}
                 {c.phone && (
                   <div>
-                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Phone</dt>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Phone</dt>
                     <dd className="mt-1 text-lg">
                       <a href={telHref} className="hover:underline">
                         {c.phone}
@@ -616,7 +622,7 @@ function renderSection(section: Section, subdomain: string | undefined, Nav: Nav
                 )}
                 {c.email && (
                   <div>
-                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Email</dt>
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">Email</dt>
                     <dd className="mt-1 text-lg">
                       <a href={`mailto:${c.email}`} className="hover:underline">
                         {c.email}
