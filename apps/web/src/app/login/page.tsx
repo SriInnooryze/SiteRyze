@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth, type Session } from "@/store/auth";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 export default function LoginPage() {
   const setSession = useAuth((s) => s.setSession);
@@ -56,7 +57,7 @@ export default function LoginPage() {
               Forgot password?
             </Link>
           </span>
-          <input name="password" type="password" required className="input" autoComplete="current-password" />
+          <PasswordInput name="password" required autoComplete="current-password" />
         </label>
         <FormError message={error} />
         <button className="btn w-full py-3" disabled={busy}>

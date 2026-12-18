@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth, type Session } from "@/store/auth";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 /**
  * Opened from the reset email. The token is in the URL fragment (#token=...),
@@ -86,12 +87,12 @@ export default function ResetPasswordPage() {
         <form onSubmit={onSubmit} className="space-y-4">
           <label className="block space-y-1.5">
             <span className="label">New password</span>
-            <input name="password" type="password" required minLength={8} maxLength={128} className="input" autoComplete="new-password" autoFocus />
+            <PasswordInput name="password" required minLength={8} maxLength={128} autoComplete="new-password" autoFocus />
             <span className="text-xs text-slate-500">At least 8 characters.</span>
           </label>
           <label className="block space-y-1.5">
             <span className="label">Type it again</span>
-            <input name="confirm" type="password" required minLength={8} maxLength={128} className="input" autoComplete="new-password" />
+            <PasswordInput name="confirm" required minLength={8} maxLength={128} autoComplete="new-password" />
           </label>
           <FormError message={error} />
           <button className="btn w-full py-3" disabled={busy}>

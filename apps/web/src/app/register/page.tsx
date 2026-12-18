@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth, type Session } from "@/store/auth";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 const TYPES = [
   { value: "B2B", title: "B2B", text: "I sell to other businesses", icon: Building2 },
@@ -160,7 +161,7 @@ export default function RegisterPage() {
           </label>
           <label className="block space-y-1.5">
             <span className="label">Password</span>
-            <input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" placeholder="At least 8 characters" />
+            <PasswordInput name="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" />
           </label>
           <FormError message={error} />
           <div className="flex gap-3">
