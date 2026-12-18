@@ -64,7 +64,7 @@ The tables are created automatically the first time the API starts.
 1. **Sign up:** create an account and a site from a layout, add a photo, publish it.
 2. **Live site and enquiry:** open the live site address, send an enquiry, and check it in Enquiries.
 3. **Photos survive a restart:** in Render, use Manual Deploy > Restart service on `siteryze-api`, and check the photo still shows.
-4. **Visitor IP:** from your phone on mobile data, open `https://<vercel-address>/api/health`. `yourIp` must be the phone's address, not one of Vercel's or Render's. If it is wrong, change `TRUST_PROXY` on Render (try `1` or `3`) and check again. When it is wrong, the spam and sign-in limits treat every visitor as one person.
+4. **Visitor IP:** from your phone on mobile data, open `https://<vercel-address>/api/health`. `yourIp` must be the phone's address, not one of Vercel's or Render's. If it is wrong, change `TRUST_PROXY` in `render.yaml` (not in Render's dashboard, where the next Blueprint sync would overwrite it), push, and check again. When it is wrong, the spam and sign-in limits treat every visitor as one person.
 
 ## 7. Only the website may call the API
 Without this, anyone who finds the Render address can call the API directly and fake their IP to get round the sign-in and spam limits. Set one shared secret, **in this order**, so the site keeps working throughout:

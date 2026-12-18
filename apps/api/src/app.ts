@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
+import { getAiClient } from "./integrations/aiService";
 import { hasProxyKey, requireProxyKey } from "./middleware/proxyKey";
 import { aiRoutes } from "./modules/ai/ai.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
@@ -27,9 +28,10 @@ export function createApp() {
 
   // Open to everyone, for the host's health check. `yourIp` is the caller's address as the
   // API sees it (open it from a phone to check TRUST_PROXY); `viaWebsite` says whether the
-  // request carried the website's secret, to check PROXY_SECRET matches on both sides.
+  // request carried the website's secret, to check PROXY_SECRET matches on both sides;
+  // `aiConfigured` says AI_SERVICE_URL and AI_SERVICE_KEY were both set when the API started.
   app.get("/api/health", (req, res) => {
-    res.json({ ok: true, yourIp: req.ip, viaWebsite: hasProxyKey(req, env.PROXY_SECRET) });
+    res.json({ ok: true, yourIp: req.ip, viaWebsite: hasProxyKey(req, env.PROXY_SECRET), aiConfigured: Boolean(getAiClient()) });
   });
   app.use(requireProxyKey(env.PROXY_SECRET));
   app.use("/api/ai", aiRoutes);
