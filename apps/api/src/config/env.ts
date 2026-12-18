@@ -10,7 +10,20 @@ const envSchema = z.object({
   REFRESH_TOKEN_DAYS: z.coerce.number().default(7),
   BCRYPT_ROUNDS: z.coerce.number().min(4).max(15).default(12),
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  // Which proxies to trust for the visitor's IP (used by every rate limit).
+  // "loopback" when the website runs on the same machine; a number of hops (e.g. 1)
+  // behind a host's load balancer such as Render. A wrong value lumps all visitors together.
+  TRUST_PROXY: z
+    .string()
+    .default("loopback")
+    .transform((v) => (/^\d+$/.test(v) ? Number(v) : v === "true" ? true : v === "false" ? false : v)),
+  // Photo storage: "local" (UPLOAD_DIR on this server) or "supabase" (a private Storage bucket).
+  STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),
   UPLOAD_DIR: z.string().default("./uploads"),
+  SUPABASE_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
+  // The service_role key: server only, never in the website or in git.
+  SUPABASE_SERVICE_KEY: z.string().optional(),
+  SUPABASE_BUCKET: z.string().default("media"),
   MAX_UPLOAD_MB: z.coerce.number().default(5),
   // Enquiries one visitor (IP) may send to one site per 10 minutes.
   ENQUIRY_RATE_LIMIT: z.coerce.number().min(1).default(5),
@@ -39,5 +52,11 @@ const envSchema = z.object({
   MAIL_FROM: z.string().optional(),
 });
 
-export const env = envSchema.parse(process.env);
+export const env = envSchema
+  .superRefine((e, ctx) => {
+    if (e.STORAGE_DRIVER === "supabase" && (!e.SUPABASE_URL || !e.SUPABASE_SERVICE_KEY)) {
+      ctx.addIssue({ code: "custom", path: ["STORAGE_DRIVER"], message: "STORAGE_DRIVER=supabase needs SUPABASE_URL and SUPABASE_SERVICE_KEY" });
+    }
+  })
+  .parse(process.env);
 export const isProd = env.NODE_ENV === "production";
