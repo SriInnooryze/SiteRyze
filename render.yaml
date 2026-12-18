@@ -8,7 +8,8 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci --include=dev && npm run build -w @siteryze/api
+    # Prisma cannot find the schema from the repository root on its own, so generate it explicitly.
+    buildCommand: npm ci --include=dev && npx prisma generate --schema apps/api/prisma/schema.prisma && npm run build -w @siteryze/api
     # Apply database changes and the layout list on every start (both are safe to repeat).
     startCommand: cd apps/api && npx prisma migrate deploy && npx prisma db seed && node dist/server.js
     healthCheckPath: /api/health
