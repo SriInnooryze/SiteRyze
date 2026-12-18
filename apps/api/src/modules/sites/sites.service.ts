@@ -1,4 +1,4 @@
-import { buildInitialContent, directionFor, normalizeContent, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
+import { buildInitialContent, directionFor, normalizeContent, readLogoStyle, siteContentSchema, type LayoutDefinition } from "@siteryze/shared";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
@@ -64,13 +64,14 @@ export async function getSite(businessId: string, siteId: string) {
   const draft = site.draftVersionId
     ? await prisma.siteVersion.findFirst({ where: { id: site.draftVersionId, businessId }, select: { id: true, content: true, createdAt: true, updatedAt: true } })
     : null;
-  const business = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { logoMediaId: true } });
+  const business = await prisma.business.findUniqueOrThrow({ where: { id: businessId }, select: { logoMediaId: true, logoStyle: true } });
   // Older drafts may use previous content shapes; the editor always gets the current one.
   return {
     site,
     // savedAt goes back with "Publish", proving the owner approved this exact text.
     draft: draft && { id: draft.id, createdAt: draft.createdAt, savedAt: draft.updatedAt, content: normalizeContent(draft.content) },
     logoMediaId: business.logoMediaId,
+    logoStyle: readLogoStyle(business.logoStyle),
   };
 }
 

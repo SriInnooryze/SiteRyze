@@ -1,4 +1,4 @@
-import type { BusinessFacts, SiteContent } from "@siteryze/shared";
+import type { BusinessFacts, LogoStyle, SiteContent } from "@siteryze/shared";
 
 export interface SiteDetail {
   site: {
@@ -16,6 +16,7 @@ export interface SiteDetail {
   /** savedAt changes on every save; publishing sends it back to prove what was reviewed. */
   draft: { id: string; content: SiteContent; createdAt: string; savedAt: string } | null;
   logoMediaId: string | null;
+  logoStyle: LogoStyle;
 }
 
 export interface BusinessInfo {
@@ -24,6 +25,7 @@ export interface BusinessInfo {
   type: "B2B" | "B2C";
   industry: string | null;
   logoMediaId: string | null;
+  logoStyle: LogoStyle;
   /** Answers from the AI draft form, empty until first used. */
   facts: BusinessFacts;
   crmLinked: boolean;

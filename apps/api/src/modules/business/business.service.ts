@@ -1,4 +1,4 @@
-import { readStoredFacts, type BusinessFacts } from "@siteryze/shared";
+import { readLogoStyle, readStoredFacts, type BusinessFacts, type LogoStyle } from "@siteryze/shared";
 import { getCrmClient } from "../../integrations/leadryze";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
@@ -7,10 +7,10 @@ import * as media from "../media/media.service";
 export async function getBusiness(businessId: string) {
   const b = await prisma.business.findUniqueOrThrow({
     where: { id: businessId },
-    select: { id: true, name: true, type: true, industry: true, logoMediaId: true, crmTenantId: true, details: true },
+    select: { id: true, name: true, type: true, industry: true, logoMediaId: true, logoStyle: true, crmTenantId: true, details: true },
   });
-  const { crmTenantId, details, ...rest } = b;
-  return { ...rest, facts: readStoredFacts(details), crmLinked: Boolean(crmTenantId), crmAvailable: Boolean(getCrmClient()) };
+  const { crmTenantId, details, logoStyle, ...rest } = b;
+  return { ...rest, logoStyle: readLogoStyle(logoStyle), facts: readStoredFacts(details), crmLinked: Boolean(crmTenantId), crmAvailable: Boolean(getCrmClient()) };
 }
 
 /** The owner's answers from the AI draft form. Kept in Business.details so the form is pre-filled. */
@@ -25,6 +25,12 @@ export async function setLogo(businessId: string, mediaId: string) {
   const file = await prisma.media.findFirst({ where: { id: mediaId, businessId }, select: { id: true } });
   if (!file) throw notFound("File");
   await prisma.business.update({ where: { id: businessId }, data: { logoMediaId: file.id } });
+  return getBusiness(businessId);
+}
+
+/** Shape, size and fit of the logo in every site header. */
+export async function setLogoStyle(businessId: string, style: LogoStyle) {
+  await prisma.business.update({ where: { id: businessId }, data: { logoStyle: style } });
   return getBusiness(businessId);
 }
 

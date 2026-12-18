@@ -1,4 +1,4 @@
-import type { Page as SitePage } from "@siteryze/shared";
+import type { LogoStyle, Page as SitePage } from "@siteryze/shared";
 import { mediaUrl, siteUrl } from "./media";
 
 /** Server-only helpers for the live website (page, sitemap, robots, icon). */
@@ -7,6 +7,7 @@ export interface PublishedSite {
   name: string;
   theme: Record<string, string>;
   logoMediaId: string | null;
+  logoStyle: LogoStyle;
   content: { pages: SitePage[] };
   publishedAt: string;
 }

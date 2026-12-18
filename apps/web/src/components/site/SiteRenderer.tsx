@@ -1,14 +1,17 @@
-import { showsOnLiveSite, type Page, type Section } from "@siteryze/shared";
+import { showsOnLiveSite, type LogoStyle, type Page, type Section } from "@siteryze/shared";
 import type { CSSProperties, ReactNode } from "react";
 import { readableOnWhite } from "@/lib/contrast";
 import { mediaUrl } from "@/lib/media";
 import { EnquiryForm } from "./EnquiryForm";
+import { SiteLogo } from "./SiteLogo";
 
 export type RenderMode = "preview" | "public";
 
 interface Props {
   siteName: string;
   logoMediaId?: string | null;
+  /** Shape, size and fit chosen on the Brand & logo page. */
+  logoStyle?: LogoStyle;
   theme: Record<string, string>;
   pages: Page[];
   currentSlug: string;
@@ -31,7 +34,7 @@ interface Props {
  * Layout uses container queries (@container / @2xl:), not screen width, so the editor's
  * phone frame shows the real mobile layout even on a laptop screen.
  */
-export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug, onNavigate, mode, selectedSectionId, onSelectSection, linkFor, subdomain }: Props) {
+export function SiteRenderer({ siteName, logoMediaId, logoStyle, theme, pages, currentSlug, onNavigate, mode, selectedSectionId, onSelectSection, linkFor, subdomain }: Props) {
   /** A link on the live site, a button in the editor. */
   const Nav = ({ slug, className, style, children }: { slug: string; className: string; style?: CSSProperties; children: ReactNode }) =>
     linkFor ? (
@@ -66,8 +69,7 @@ export function SiteRenderer({ siteName, logoMediaId, theme, pages, currentSlug,
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3 @2xl:px-8">
           <div className="flex items-center gap-3">
             {logoMediaId ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={mediaUrl(logoMediaId)} alt={`${siteName} logo`} className="h-10 w-auto max-w-[140px] object-contain" />
+              <SiteLogo mediaId={logoMediaId} style={logoStyle} alt={`${siteName} logo`} />
             ) : (
               mode === "preview" && (
                 <span className="flex h-10 items-center rounded-lg border-2 border-dashed border-slate-300 px-2.5 text-[11px] font-semibold text-slate-400">Your logo</span>

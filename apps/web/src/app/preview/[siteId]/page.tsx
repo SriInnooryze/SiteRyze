@@ -31,7 +31,7 @@ function Preview() {
   if (!data?.draft) return <p className="p-8 text-sm text-slate-500">This site has no draft yet.</p>;
 
   const site = (
-    <SiteRenderer siteName={data.site.name} logoMediaId={data.logoMediaId} theme={data.site.theme} pages={data.draft.content.pages} currentSlug={slug} onNavigate={setSlug} mode="preview" />
+    <SiteRenderer siteName={data.site.name} logoMediaId={data.logoMediaId} logoStyle={data.logoStyle} theme={data.site.theme} pages={data.draft.content.pages} currentSlug={slug} onNavigate={setSlug} mode="preview" />
   );
 
   return (

@@ -172,6 +172,34 @@ describe("logo", () => {
     expect(pub.body.logoMediaId).toBe(mediaA);
   });
 
+  it("saves the logo shape, size and fit, and shows them on the site and the public page", async () => {
+    const before = await request(app).get("/api/business").set(auth(a.token));
+    expect(before.body.logoStyle).toEqual({ shape: "original", size: "md", fit: "fill" });
+
+    const style = { shape: "circle", size: "lg", fit: "fit" };
+    const res = await request(app).put("/api/business/logo/style").set(auth(a.token)).send(style);
+    expect(res.status).toBe(200);
+    expect(res.body.logoStyle).toEqual(style);
+
+    const site = await request(app).get(`/api/sites/${siteA}`).set(auth(a.token));
+    expect(site.body.logoStyle).toEqual(style);
+    const pub = await request(app).get("/api/public/sites/alpha-pumps");
+    expect(pub.body.logoStyle).toEqual(style);
+
+    // Only A's business changed.
+    const other = await request(app).get("/api/business").set(auth(b.token));
+    expect(other.body.logoStyle).toEqual({ shape: "original", size: "md", fit: "fill" });
+  });
+
+  it("refuses unknown or incomplete logo styles", async () => {
+    for (const body of [{ shape: "star", size: "md", fit: "fill" }, { shape: "circle" }, { shape: "circle", size: "md", fit: "fill", extra: 1 }]) {
+      const res = await request(app).put("/api/business/logo/style").set(auth(a.token)).send(body);
+      expect(res.status).toBe(400);
+    }
+    const noAuth = await request(app).put("/api/business/logo/style").send({ shape: "circle", size: "md", fit: "fill" });
+    expect(noAuth.status).toBe(401);
+  });
+
   it("B cannot use A's file as its logo", async () => {
     const res = await request(app).put("/api/business/logo").set(auth(b.token)).send({ mediaId: mediaA });
     expect(res.status).toBe(404);

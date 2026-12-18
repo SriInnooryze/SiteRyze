@@ -10,6 +10,10 @@ export async function setLogo(req: Request, res: Response) {
   res.json(await business.setLogo(authOf(req).businessId, req.body.mediaId));
 }
 
+export async function setLogoStyle(req: Request, res: Response) {
+  res.json(await business.setLogoStyle(authOf(req).businessId, req.body));
+}
+
 export async function clearLogo(req: Request, res: Response) {
   res.json(await business.clearLogo(authOf(req).businessId));
 }

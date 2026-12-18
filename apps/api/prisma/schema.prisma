@@ -36,6 +36,8 @@ model Business {
   details     Json         @default("{}")
   /// Logo shown in the site header. Uploaded by the owner or imported from LeadRyze.
   logoMediaId String?
+  /// How the logo is drawn in site headers: { shape, size, fit }. See packages/shared/src/logo.ts.
+  logoStyle   Json         @default("{}")
   /// Linked LeadRyze tenant, used to import branding. Set by an admin until the CRM link flow exists.
   crmTenantId String?
   createdAt   DateTime     @default(now())

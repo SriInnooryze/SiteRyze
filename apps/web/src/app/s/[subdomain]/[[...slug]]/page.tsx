@@ -78,6 +78,7 @@ export default async function PublicSitePage({ params }: { params: Params }) {
       <SiteRenderer
         siteName={site.name}
         logoMediaId={site.logoMediaId}
+        logoStyle={site.logoStyle}
         theme={site.theme}
         pages={site.content.pages}
         currentSlug={page.slug}

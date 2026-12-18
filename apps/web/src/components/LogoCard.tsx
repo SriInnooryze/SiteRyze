@@ -1,16 +1,19 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CloudDownload, ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
-import { useRef } from "react";
+import { CloudDownload, ImageIcon, Loader2, PenLine, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { LogoEditDialog } from "@/components/LogoEditDialog";
+import { SiteLogo } from "@/components/site/SiteLogo";
 import { confirmDialog, toast } from "@/components/ui/feedback";
-import { api, errorMessage, mediaUrl } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import type { BusinessInfo } from "@/lib/types";
 
 /** Business logo: upload one, or import it from LeadRyze CRM branding. Shown in every site header. */
 export function LogoCard() {
   const qc = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState(false);
   const business = useQuery({ queryKey: ["business"], queryFn: async () => (await api.get<BusinessInfo>("/business")).data });
 
   const done = (message: string) => (data: BusinessInfo) => {
@@ -42,8 +45,7 @@ export function LogoCard() {
         {upload.isPending ? (
           <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
         ) : b?.logoMediaId ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(b.logoMediaId)} alt="Current logo" className="max-h-20 max-w-40 object-contain" />
+          <SiteLogo mediaId={b.logoMediaId} style={b.logoStyle} alt="Current logo" />
         ) : (
           <span className="flex flex-col items-center gap-1 text-xs text-slate-400">
             <ImageIcon className="h-6 w-6" /> No logo yet
@@ -65,7 +67,12 @@ export function LogoCard() {
               e.target.value = "";
             }}
           />
-          <button className="btn py-2" disabled={busy} onClick={() => fileInput.current?.click()}>
+          {b?.logoMediaId && (
+            <button className="btn py-2" disabled={busy} onClick={() => setEditing(true)}>
+              <PenLine className="h-4 w-4" /> Edit logo
+            </button>
+          )}
+          <button className={`${b?.logoMediaId ? "btn-outline" : "btn"} py-2`} disabled={busy} onClick={() => fileInput.current?.click()}>
             <Upload className="h-4 w-4" /> {b?.logoMediaId ? "Replace logo" : "Upload logo"}
           </button>
           <button
@@ -90,6 +97,7 @@ export function LogoCard() {
         </div>
         {b && !b.crmLinked && <p className="mt-3 text-xs text-slate-500">LeadRyze import unlocks once this business is linked to a LeadRyze account.</p>}
       </div>
+      {editing && b?.logoMediaId && <LogoEditDialog business={b} onClose={() => setEditing(false)} />}
     </div>
   );
 }

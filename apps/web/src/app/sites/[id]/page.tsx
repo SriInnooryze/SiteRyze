@@ -223,7 +223,7 @@ function Editor() {
   if (detail.error) return <p className="p-8 text-sm text-rose-600">{errorMessage(detail.error)}</p>;
   if (!detail.data || !content || !theme) return <p className="p-8 text-sm text-slate-500">This site has no draft yet.</p>;
 
-  const { site, logoMediaId } = detail.data;
+  const { site, logoMediaId, logoStyle } = detail.data;
   const page = content.pages.find((p) => p.slug === slug) ?? content.pages[0];
   const pageIndex = content.pages.indexOf(page);
   const selected = page.sections.find((s) => s.id === selectedId) ?? null;
@@ -825,6 +825,7 @@ function Editor() {
       <SiteRenderer
         siteName={site.name}
         logoMediaId={logoMediaId}
+        logoStyle={logoStyle}
         theme={theme!}
         pages={content!.pages}
         currentSlug={page.slug}

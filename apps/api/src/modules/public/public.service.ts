@@ -1,4 +1,4 @@
-import { checkAnswers, normalizeContent, type FormField, type SiteContent } from "@siteryze/shared";
+import { checkAnswers, normalizeContent, readLogoStyle, type FormField, type SiteContent } from "@siteryze/shared";
 import { env } from "../../config/env";
 import { AppError, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
@@ -9,7 +9,7 @@ import type { EnquiryInput } from "./public.validation";
 async function loadPublished(subdomain: string) {
   const site = await prisma.site.findUnique({
     where: { subdomain },
-    select: { id: true, businessId: true, name: true, theme: true, publishedVersionId: true, business: { select: { logoMediaId: true } } },
+    select: { id: true, businessId: true, name: true, theme: true, publishedVersionId: true, business: { select: { logoMediaId: true, logoStyle: true } } },
   });
   if (!site?.publishedVersionId) throw notFound("Site");
   const version = await prisma.siteVersion.findUnique({
@@ -27,6 +27,7 @@ export async function getPublishedSite(subdomain: string) {
     name: site.name,
     theme: site.theme,
     logoMediaId: site.business.logoMediaId,
+    logoStyle: readLogoStyle(site.business.logoStyle),
     content,
     publishedAt: version.createdAt,
   };

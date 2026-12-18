@@ -6,3 +6,4 @@ export * from "./seo";
 export * from "./aiDraft";
 export * from "./review";
 export * from "./aiRewrite";
+export * from "./logo";
