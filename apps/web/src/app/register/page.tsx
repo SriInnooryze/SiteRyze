@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Building2, Loader2, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, Loader2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -13,12 +13,21 @@ const TYPES = [
   { value: "B2C", title: "B2C", text: "I sell to consumers", icon: Users },
 ] as const;
 
+const STEPS = ["Your business", "Your login"] as const;
+
 export default function RegisterPage() {
   const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
-  const [type, setType] = useState<"B2B" | "B2C">("B2B");
+  const [step, setStep] = useState<0 | 1>(0);
+  const [business, setBusiness] = useState({ name: "", type: "B2B" as "B2B" | "B2C", industry: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  function next(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    setStep(1);
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,9 +36,9 @@ export default function RegisterPage() {
     setError("");
     try {
       const res = await api.post<Session>("/auth/register", {
-        businessName: f.get("businessName"),
-        businessType: type,
-        industry: f.get("industry") || undefined,
+        businessName: business.name.trim(),
+        businessType: business.type,
+        industry: business.industry.trim() || undefined,
         name: f.get("name"),
         email: f.get("email"),
         password: f.get("password"),
@@ -45,8 +54,8 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Tell us a little about your business. It takes a minute."
+      title={step === 0 ? "Create your account" : "Set up your login"}
+      subtitle={step === 0 ? "Tell us a little about your business. It takes a minute." : "You'll use these details to sign in to SiteRyze."}
       footer={
         <>
           Already have an account?{" "}
@@ -56,59 +65,114 @@ export default function RegisterPage() {
         </>
       }
     >
-      <form onSubmit={onSubmit} className="space-y-4">
-        <label className="block space-y-1.5">
-          <span className="label">Business name</span>
-          <input name="businessName" required className="input" placeholder="e.g. Precision Pumps" />
-        </label>
+      {/* Step indicator */}
+      <ol className="mb-6 grid grid-cols-2 gap-3" aria-label="Sign-up steps">
+        {STEPS.map((label, i) => (
+          <li key={label} aria-current={step === i ? "step" : undefined}>
+            <span className={`block h-1.5 rounded-full transition ${i <= step ? "bg-brand-500" : "bg-slate-200"}`} />
+            <span className={`mt-2 flex items-center gap-1.5 text-xs font-semibold ${i === step ? "text-brand-700" : i < step ? "text-slate-600" : "text-slate-400"}`}>
+              {i < step ? <Check className="h-3.5 w-3.5 text-brand-600" /> : <span>{i + 1}.</span>}
+              {label}
+            </span>
+          </li>
+        ))}
+      </ol>
 
-        <fieldset className="space-y-1.5">
-          <legend className="label">Who are your customers?</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {TYPES.map(({ value, title, text, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={type === value}
-                onClick={() => setType(value)}
-                className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${
-                  type === value ? "border-brand-500 bg-brand-50 ring-4 ring-brand-100" : "border-slate-200 bg-white hover:border-brand-300"
-                }`}
-              >
-                <Icon className={`mt-0.5 h-5 w-5 ${type === value ? "text-brand-600" : "text-slate-400"}`} />
-                <span>
-                  <span className="block text-sm font-bold">{title}</span>
-                  <span className="block text-xs text-slate-500">{text}</span>
-                </span>
-              </button>
-            ))}
+      {step === 0 ? (
+        <form key="business" onSubmit={next} className="space-y-4">
+          <label className="block space-y-1.5">
+            <span className="label">Business name</span>
+            <input
+              required
+              autoFocus
+              className="input"
+              placeholder="e.g. Precision Pumps"
+              value={business.name}
+              onChange={(e) => setBusiness((b) => ({ ...b, name: e.target.value }))}
+            />
+          </label>
+
+          <fieldset className="space-y-1.5">
+            <legend className="label">Who are your customers?</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {TYPES.map(({ value, title, text, icon: Icon }) => {
+                const on = business.type === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setBusiness((b) => ({ ...b, type: value }))}
+                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${on ? "border-brand-500 bg-brand-50 ring-4 ring-brand-100" : "border-slate-200 bg-white hover:border-brand-300"}`}
+                  >
+                    <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${on ? "text-brand-700" : "text-slate-400"}`} />
+                    <span>
+                      <span className="block text-sm font-bold">{title}</span>
+                      <span className="block text-xs text-slate-500">{text}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <label className="block space-y-1.5">
+            <span className="label">Industry (optional)</span>
+            <input
+              className="input"
+              placeholder="e.g. Industrial equipment, fitness"
+              value={business.industry}
+              onChange={(e) => setBusiness((b) => ({ ...b, industry: e.target.value }))}
+            />
+          </label>
+
+          <button className="btn w-full py-3">
+            Continue <ArrowRight className="h-4 w-4" />
+          </button>
+        </form>
+      ) : (
+        <form key="login" onSubmit={onSubmit} className="space-y-4">
+          {/* What was entered in step 1, with a way back */}
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-700 shadow-sm">
+              {business.type === "B2B" ? <Building2 className="h-4 w-4" /> : <Users className="h-4 w-4" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{business.name}</span>
+              <span className="block truncate text-xs text-slate-500">
+                {business.type}
+                {business.industry.trim() ? ` · ${business.industry.trim()}` : ""}
+              </span>
+            </span>
+            <button type="button" onClick={() => setStep(0)} className="btn-ghost btn-sm shrink-0">
+              Change
+            </button>
           </div>
-        </fieldset>
 
-        <label className="block space-y-1.5">
-          <span className="label">Industry (optional)</span>
-          <input name="industry" className="input" placeholder="e.g. Industrial equipment, fitness" />
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="label">Your name</span>
-            <input name="name" required className="input" autoComplete="name" />
+            <input name="name" required autoFocus className="input" autoComplete="name" />
           </label>
           <label className="block space-y-1.5">
             <span className="label">Work email</span>
-            <input name="email" type="email" required className="input" autoComplete="email" />
+            <input name="email" type="email" required className="input" autoComplete="email" placeholder="you@company.com" />
           </label>
-        </div>
-        <label className="block space-y-1.5">
-          <span className="label">Password</span>
-          <input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" placeholder="At least 8 characters" />
-        </label>
-        <FormError message={error} />
-        <button className="btn w-full py-3" disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-          {busy ? "Creating your account…" : "Create account"}
-        </button>
-      </form>
+          <label className="block space-y-1.5">
+            <span className="label">Password</span>
+            <input name="password" type="password" required minLength={8} className="input" autoComplete="new-password" placeholder="At least 8 characters" />
+          </label>
+          <FormError message={error} />
+          <div className="flex gap-3">
+            <button type="button" onClick={() => setStep(0)} className="btn-outline py-3" aria-label="Back to your business">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+            <button className="btn flex-1 py-3" disabled={busy}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+              {busy ? "Creating your account…" : "Create account"}
+            </button>
+          </div>
+        </form>
+      )}
     </AuthLayout>
   );
 }

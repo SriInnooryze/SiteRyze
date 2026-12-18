@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, CheckCircle2, Globe, Image as ImageIcon, Inbox, LayoutTemplate, MailWarning, PenLine, Plus, Rocket, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Globe, Image as ImageIcon, Inbox, MailWarning, PenLine, Plus, Rocket, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useEnquiryCounts } from "@/components/AppShell";
@@ -26,7 +26,7 @@ const greeting = () => {
 
 /** Card colours, matching LeadRyze's metric cards. */
 const TONES = {
-  teal: { tile: "bg-brand-50 text-brand-600", line: "bg-brand-500" },
+  teal: { tile: "bg-brand-50 text-brand-700", line: "bg-brand-500" },
   indigo: { tile: "bg-indigo-50 text-indigo-500", line: "bg-indigo-400" },
   violet: { tile: "bg-violet-50 text-violet-500", line: "bg-violet-400" },
   green: { tile: "bg-emerald-50 text-emerald-600", line: "bg-emerald-500" },
@@ -46,13 +46,13 @@ function Metric({ title, hint, value, icon: Icon, tone, href, footer }: { title:
           <p className="mt-0.5 text-[13px] text-slate-500">{hint}</p>
         </div>
       </div>
-      <div className="relative mt-6 flex items-end justify-between gap-4">
+      <div className="relative mt-auto flex items-end justify-between gap-4 pt-6">
         <p className="font-display text-4xl font-extrabold tracking-tight text-ink">{value}</p>
         <span className={`mb-2 h-0.5 w-24 rounded-full ${t.line}`} aria-hidden />
       </div>
-      <div className="relative mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-[13px]">
-        <span className="text-slate-500">{footer}</span>
-        <span className="flex items-center gap-1 font-semibold text-brand-600 group-hover:underline">
+      <div className="relative mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 text-[13px]">
+        <span className="min-w-0 truncate text-slate-500">{footer}</span>
+        <span className="flex shrink-0 items-center gap-1 font-semibold text-brand-700 group-hover:underline">
           View <ArrowRight className="h-3.5 w-3.5" />
         </span>
       </div>
@@ -81,7 +81,7 @@ function Dashboard() {
     if (st === "draft") todos.push({ key: s.id, icon: Rocket, tone: "bg-amber-50 text-amber-600", text: `${s.name} isn't live yet. Check it and publish when it's ready.`, action: "Open editor", href: `/sites/${s.id}` });
     if (st === "changed") todos.push({ key: s.id, icon: PenLine, tone: "bg-amber-50 text-amber-600", text: `${s.name} has edits that aren't live yet.`, action: "Review & publish", href: `/sites/${s.id}` });
   }
-  if (brand.data && !brand.data.logoMediaId) todos.push({ key: "logo", icon: ImageIcon, tone: "bg-brand-50 text-brand-600", text: "Add your logo so it shows on every website.", action: "Add logo", href: "/brand" });
+  if (brand.data && !brand.data.logoMediaId) todos.push({ key: "logo", icon: ImageIcon, tone: "bg-brand-50 text-brand-700", text: "Add your logo so it shows on every website.", action: "Add logo", href: "/brand" });
 
   return (
     <div className="space-y-10">
@@ -105,7 +105,7 @@ function Dashboard() {
           </div>
           <p className="mt-2 text-slate-500">Your websites and enquiries at a glance</p>
         </div>
-        <button onClick={() => setCreating(true)} className="btn self-start px-5 py-3 sm:self-auto">
+        <button onClick={() => setCreating(true)} className="btn shrink-0 self-start whitespace-nowrap px-5 py-3 sm:self-auto">
           <Plus className="h-4 w-4" /> New website
         </button>
       </section>
@@ -113,14 +113,14 @@ function Dashboard() {
       {/* Metrics */}
       <section>
         <div className="mb-4 flex items-end justify-between gap-4">
-          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-600">
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">
             Websites &amp; enquiries <span className="ml-1 font-medium normal-case tracking-normal text-slate-500">(all time)</span>
           </p>
           <p className="hidden text-sm text-slate-500 sm:block">Click a card to open it</p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric title="Websites" hint="All your sites" value={sites.isLoading ? "–" : list.length} icon={LayoutTemplate} tone="teal" href="/websites" footer="Drafts and live sites" />
-          <Metric title="Live sites" hint="Published on SiteRyze" value={sites.isLoading ? "–" : liveCount} icon={Globe} tone="indigo" href="/websites" footer="Visible to customers" />
+          <Metric title="Live sites" hint="Published on SiteRyze" value={sites.isLoading ? "–" : liveCount} icon={Globe} tone="teal" href="/websites" footer="Visible to customers" />
+          <Metric title="Drafts" hint="Not published yet" value={sites.isLoading ? "–" : list.length - liveCount} icon={PenLine} tone="indigo" href="/websites" footer="Only you can see these" />
           <Metric title="Enquiries" hint="From your website forms" value={enquiries.isLoading ? "–" : total} icon={Inbox} tone="violet" href="/enquiries" footer="All messages received" />
           <Metric title="Unread" hint="Waiting for a reply" value={enquiries.isLoading ? "–" : unread} icon={MailWarning} tone="green" href="/enquiries" footer="Reply by email" />
         </div>
@@ -171,7 +171,7 @@ function Dashboard() {
             <p className="text-sm text-slate-500">The sites you edited last</p>
           </div>
           {list.length > 3 && (
-            <Link href="/websites" className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">
+            <Link href="/websites" className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
               View all <ArrowRight className="h-4 w-4" />
             </Link>
           )}

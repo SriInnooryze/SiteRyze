@@ -36,7 +36,7 @@ export function SitesGrid({ sites, loading, onCreate }: { sites?: SiteSummary[];
   if (sites?.length === 0)
     return (
       <div className="card flex flex-col items-center px-6 py-14 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
           <LayoutTemplate className="h-6 w-6" />
         </span>
         <h3 className="mt-4 text-lg font-extrabold">No websites yet</h3>
@@ -72,7 +72,7 @@ export function SitesGrid({ sites, loading, onCreate }: { sites?: SiteSummary[];
               </div>
               {state === "live" ? <span className="badge-live">Live</span> : state === "changed" ? <span className="badge-warn">Unpublished edits</span> : <span className="badge-draft">Draft</span>}
             </div>
-            <p className="mt-1 text-xs text-slate-400">Edited {new Date(s.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p>
+            <p className="mt-1 text-xs text-slate-500">Edited {new Date(s.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p>
             <div className="mt-4 flex gap-2">
               <Link href={`/sites/${s.id}`} className="btn flex-1 py-2">
                 <PenLine className="h-4 w-4" /> Edit

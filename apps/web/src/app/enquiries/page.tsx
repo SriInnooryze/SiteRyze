@@ -77,7 +77,7 @@ function Enquiries() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-600">Engage</p>
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-brand-700">Engage</p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.02em]">Enquiries</h1>
           <p className="mt-1 text-slate-500">Messages from the contact forms on your live websites.</p>
         </div>
@@ -102,7 +102,7 @@ function Enquiries() {
 
       {list.data && items.length === 0 && (
         <div className="card flex flex-col items-center px-6 py-16 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
             <Inbox className="h-6 w-6" />
           </span>
           <h2 className="mt-4 text-lg font-extrabold">{filter === "unread" ? "You're all caught up" : "No enquiries yet"}</h2>
@@ -197,7 +197,7 @@ function Enquiries() {
 function Detail({ icon: Icon, label, value, href }: { icon: typeof Mail; label: string; value: string; href?: string }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0">

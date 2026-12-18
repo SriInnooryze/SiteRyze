@@ -4,8 +4,8 @@ export function Logo({ size = "md", light = false, tagline = false, iconOnly = f
   const text = size === "lg" ? "text-[1.7rem]" : "text-lg";
   return (
     <span className="inline-flex items-center gap-2.5">
-      <span className={`brand-gradient flex shrink-0 items-center justify-center text-white ${tile}`} aria-hidden>
-        <Mark className={size === "lg" ? "h-6 w-6" : "h-[1.1rem] w-[1.1rem]"} />
+      <span className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-white to-[#e3f3f7] shadow-[0_6px_16px_-6px_rgb(7_54_66/0.35)] ring-1 ring-black/5 ${tile}`} aria-hidden>
+        <Mark className={size === "lg" ? "h-8 w-8" : "h-6 w-6"} />
       </span>
       {!iconOnly && (
       <span className="flex flex-col leading-none">
@@ -21,13 +21,12 @@ export function Logo({ size = "md", light = false, tagline = false, iconOnly = f
   );
 }
 
-/** A page with a rising arc: a website that lifts the business. */
+/** The LeadRyze ribbon "O": a teal ring with a bright cyan ring folded over its right side. */
 function Mark({ className }: { className: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className={className}>
-      <rect x="3.5" y="4" width="17" height="16" rx="3.5" stroke="currentColor" strokeWidth="2" />
-      <path d="M3.5 8.5h17" stroke="currentColor" strokeWidth="2" />
-      <path d="M7 16.5c2.2-3.4 6-4.6 10-4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    <svg viewBox="0 0 32 32" fill="none" className={className}>
+      <rect x="5.5" y="5.5" width="14" height="21" rx="7" stroke="#2bb3c6" strokeWidth="6" />
+      <rect x="12.5" y="5.5" width="14" height="21" rx="7" stroke="#4ef2ff" strokeWidth="6" />
     </svg>
   );
 }

@@ -19,7 +19,7 @@ export default {
           400: "#2cbfd0",
           500: "#00a9be",
           600: "#009eb5",
-          700: "#00808f",
+          700: "#007886", // a touch deeper than LeadRyze's #00808f so text and buttons stay readable (WCAG AA)
           800: "#00636e",
           900: "#004850",
         },

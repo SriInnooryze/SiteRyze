@@ -205,10 +205,10 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
         <div className="relative" ref={menu}>
           <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-3 rounded-xl px-1.5 py-1 transition hover:bg-slate-50" aria-haspopup="menu" aria-expanded={open}>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">{initials(user?.name)}</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-700 text-sm font-bold text-white">{initials(user?.name)}</span>
             <span className="hidden text-left sm:block">
               <span className="block text-sm font-bold leading-tight text-ink">{user?.name}</span>
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-brand-600">{user?.role === "EDITOR" ? "Editor" : "Owner"}</span>
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-brand-700">{user?.role === "EDITOR" ? "Editor" : "Owner"}</span>
             </span>
             <ChevronDown className={`hidden h-4 w-4 text-slate-400 transition sm:block ${open ? "rotate-180" : ""}`} />
           </button>
