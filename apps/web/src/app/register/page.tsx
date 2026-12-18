@@ -2,7 +2,6 @@
 
 import { ArrowLeft, ArrowRight, Building2, Check, Loader2, Users } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
@@ -16,7 +15,6 @@ const TYPES = [
 const STEPS = ["Your business", "Your login"] as const;
 
 export default function RegisterPage() {
-  const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
   const [step, setStep] = useState<0 | 1>(0);
   const [business, setBusiness] = useState({ name: "", type: "B2B" as "B2B" | "B2C", industry: "" });
@@ -44,10 +42,13 @@ export default function RegisterPage() {
         password: f.get("password"),
       });
       setSession(res.data);
-      router.replace("/dashboard");
+      // A full page load, not a client-side switch: it always lands on the dashboard,
+      // even if this tab holds stale code from a dev-server reload. The refresh cookie
+      // restores the session on the new page.
+      window.location.assign("/dashboard");
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
+      // Only on failure: on success the spinner stays until the dashboard loads.
       setBusy(false);
     }
   }

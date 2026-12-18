@@ -2,14 +2,12 @@
 
 import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth, type Session } from "@/store/auth";
 
 export default function LoginPage() {
-  const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,10 +20,13 @@ export default function LoginPage() {
     try {
       const res = await api.post<Session>("/auth/login", { email: form.get("email"), password: form.get("password") });
       setSession(res.data);
-      router.replace("/dashboard");
+      // A full page load, not a client-side switch: it always lands on the dashboard,
+      // even if this tab holds stale code from a dev-server reload. The refresh cookie
+      // restores the session on the new page.
+      window.location.assign("/dashboard");
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
+      // Only on failure: on success the spinner stays until the dashboard loads.
       setBusy(false);
     }
   }

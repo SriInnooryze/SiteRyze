@@ -2,7 +2,6 @@
 
 import { KeyRound, Loader2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AuthLayout, FormError } from "@/components/AuthLayout";
 import { api, errorMessage } from "@/lib/api";
@@ -14,7 +13,6 @@ import { useAuth, type Session } from "@/store/auth";
  * and then removed from the address bar and history.
  */
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<"checking" | "ready" | "invalid">("checking");
@@ -48,7 +46,10 @@ export default function ResetPasswordPage() {
     try {
       const res = await api.post<Session>("/auth/reset-password", { token, password });
       setSession(res.data);
-      router.replace("/dashboard");
+      // A full page load, not a client-side switch: it always lands on the dashboard,
+      // even if this tab holds stale code from a dev-server reload. The refresh cookie
+      // restores the session on the new page.
+      window.location.assign("/dashboard");
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
