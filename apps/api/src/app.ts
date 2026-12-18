@@ -4,6 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
+import { hasProxyKey, requireProxyKey } from "./middleware/proxyKey";
 import { aiRoutes } from "./modules/ai/ai.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { businessRoutes } from "./modules/business/business.routes";
@@ -24,11 +25,13 @@ export function createApp() {
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
-  // `yourIp` is the caller's own address as the API sees it: after deploying, open
-  // /api/health from a phone and check it shows the phone's IP, not a host's proxy.
+  // Open to everyone, for the host's health check. `yourIp` is the caller's address as the
+  // API sees it (open it from a phone to check TRUST_PROXY); `viaWebsite` says whether the
+  // request carried the website's secret, to check PROXY_SECRET matches on both sides.
   app.get("/api/health", (req, res) => {
-    res.json({ ok: true, yourIp: req.ip });
+    res.json({ ok: true, yourIp: req.ip, viaWebsite: hasProxyKey(req, env.PROXY_SECRET) });
   });
+  app.use(requireProxyKey(env.PROXY_SECRET));
   app.use("/api/ai", aiRoutes);
   app.use("/api/auth", authRoutes);
   app.use("/api/business", businessRoutes);

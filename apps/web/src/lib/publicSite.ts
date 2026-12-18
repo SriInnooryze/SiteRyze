@@ -13,6 +13,8 @@ export interface PublishedSite {
 }
 
 const API = process.env.API_URL ?? "http://localhost:4000";
+/** Server-side calls go straight to the API, so they carry the website's secret themselves. */
+const apiHeaders: Record<string, string> = process.env.PROXY_SECRET ? { "x-siteryze-proxy-key": process.env.PROXY_SECRET } : {};
 
 export const isValidSubdomain = (s: string) => /^[a-z0-9-]{1,32}$/.test(s);
 
@@ -22,7 +24,7 @@ export const isValidSubdomain = (s: string) => /^[a-z0-9-]{1,32}$/.test(s);
  */
 export async function loadPublishedSite(subdomain: string): Promise<PublishedSite | null> {
   if (!isValidSubdomain(subdomain)) return null;
-  const res = await fetch(`${API}/api/public/sites/${subdomain}`, { cache: "no-store" });
+  const res = await fetch(`${API}/api/public/sites/${subdomain}`, { cache: "no-store", headers: apiHeaders });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Site API returned ${res.status}`);
   return res.json();

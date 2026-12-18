@@ -17,6 +17,9 @@ const envSchema = z.object({
     .string()
     .default("loopback")
     .transform((v) => (/^\d+$/.test(v) ? Number(v) : v === "true" ? true : v === "false" ? false : v)),
+  // Shared with the website (apps/web PROXY_SECRET). When set, the API refuses any request
+  // that does not come through the website. Leave empty on a laptop.
+  PROXY_SECRET: z.string().min(32, "PROXY_SECRET must be at least 32 characters").optional().or(z.literal("").transform(() => undefined)),
   // Photo storage: "local" (UPLOAD_DIR on this server) or "supabase" (a private Storage bucket).
   STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),
   UPLOAD_DIR: z.string().default("./uploads"),

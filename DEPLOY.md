@@ -66,6 +66,16 @@ The tables are created automatically the first time the API starts.
 3. **Photos survive a restart:** in Render, use Manual Deploy > Restart service on `siteryze-api`, and check the photo still shows.
 4. **Visitor IP:** from your phone on mobile data, open `https://<vercel-address>/api/health`. `yourIp` must be the phone's address, not one of Vercel's or Render's. If it is wrong, change `TRUST_PROXY` on Render (try `1` or `3`) and check again. When it is wrong, the spam and sign-in limits treat every visitor as one person.
 
+## 7. Only the website may call the API
+Without this, anyone who finds the Render address can call the API directly and fake their IP to get round the sign-in and spam limits. Set one shared secret, **in this order**, so the site keeps working throughout:
+1. Generate a value: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+2. **Vercel first:** add `PROXY_SECRET` with that value, then Redeploy.
+3. Open `https://<vercel-address>/api/health`. It must show `"viaWebsite": false` for now (the API has no secret yet). Then:
+4. **Render:** add `PROXY_SECRET` with the **same** value on `siteryze-api`.
+5. Open `https://<vercel-address>/api/health` again: it must show `"viaWebsite": true`. The Render address itself now refuses everything except `/api/health`.
+
+If the site shows errors after step 4, remove `PROXY_SECRET` from Render to switch the check off, then compare the two values.
+
 The API wakes up slowly after 15 quiet minutes. Before a demo, open the dashboard a few minutes early.
 
 ## Alert emails (optional)

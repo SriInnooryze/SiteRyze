@@ -27,6 +27,9 @@ services:
       # Visitor -> Vercel -> Render's load balancer -> API. Check with /api/health after deploying.
       - key: TRUST_PROXY
         value: "2"
+      # Same value as PROXY_SECRET in Vercel. Set it in Vercel first (see DEPLOY.md step 7).
+      - key: PROXY_SECRET
+        sync: false
       - key: STORAGE_DRIVER
         value: supabase
       - key: SUPABASE_URL
