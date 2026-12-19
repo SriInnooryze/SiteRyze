@@ -19,7 +19,7 @@ from fastapi import HTTPException
 
 from ..models import DraftReply, DraftRequest, RewriteReply, RewriteRequest, Usage
 from ..prompt import build_prompt, build_rewrite_prompt
-from .fake import clip
+from .fake import keep
 
 DEFAULT_MODEL = "claude-opus-5-5"
 
@@ -45,16 +45,6 @@ REWRITE_SCHEMA = {
     "required": ["fields", "note"],
     "additionalProperties": False,
 }
-
-
-def keep(items: list, limits: dict[str, int]) -> dict[str, str]:
-    """Only requested keys, whitespace tidied, cut to their length; empty ones dropped."""
-    out: dict[str, str] = {}
-    for item in items:
-        key, value = item.get("key"), " ".join(str(item.get("text", "")).split())
-        if key in limits and value:
-            out[key] = clip(value, limits[key])
-    return out
 
 
 class ClaudeProvider:

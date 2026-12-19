@@ -147,3 +147,13 @@ class FakeProvider:
                     return first_sentence(f.difference)
                 return first_sentence(f.summary)
         return ""
+
+
+def keep(items: list, limits: dict[str, int]) -> dict[str, str]:
+    """For AI replies: only requested keys, whitespace tidied, cut to their length; empty ones dropped."""
+    out: dict[str, str] = {}
+    for item in items:
+        key, value = item.get("key"), " ".join(str(item.get("text", "")).split())
+        if key in limits and value:
+            out[key] = clip(value, limits[key])
+    return out

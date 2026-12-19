@@ -64,8 +64,11 @@ services:
         value: "3.12.7"
       - key: AI_SERVICE_KEY
         sync: false
-      # "fake" = practice drafts at no cost. "claude" needs ANTHROPIC_API_KEY and approval.
+      # Which writer: "gemini" (Google, GEMINI_API_KEY), "claude" (ANTHROPIC_API_KEY) or
+      # "fake" (practice drafts, no cost). Change it HERE: Blueprint syncs overwrite the dashboard.
       - key: AI_PROVIDER
-        value: fake
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false

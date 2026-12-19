@@ -2,6 +2,7 @@
 
 "fake" (default): the stand-in practice writer, no AI calls and no cost.
 "claude": Claude through the Anthropic API; needs ANTHROPIC_API_KEY (see claude.py).
+"gemini": Google Gemini; needs GEMINI_API_KEY (see gemini.py).
 Another provider: write a class with the same `draft()` method (see base.py),
 send `build_prompt()` to the model, and register it below.
 """
@@ -20,7 +21,13 @@ def _claude() -> DraftProvider:
     return ClaudeProvider()
 
 
-PROVIDERS = {"fake": FakeProvider, "claude": _claude}
+def _gemini() -> DraftProvider:
+    from .gemini import GeminiProvider
+
+    return GeminiProvider()
+
+
+PROVIDERS = {"fake": FakeProvider, "claude": _claude, "gemini": _gemini}
 
 
 def get_provider() -> DraftProvider:
