@@ -10,7 +10,7 @@ import {
   type LayoutDefinition,
 } from "@siteryze/shared";
 import { env } from "../../config/env";
-import { AiOfflineError, getAiClient } from "../../integrations/aiService";
+import { AiOfflineError, AiServiceError, getAiClient } from "../../integrations/aiService";
 import { AppError, badRequest, notFound } from "../../lib/errors";
 import { prisma } from "../../lib/prisma";
 import type { AuthContext } from "../../types/auth";
@@ -86,6 +86,10 @@ function aiFailure(err: unknown): never {
   if (err instanceof AiOfflineError) {
     console.error(`${err.message}. Is it running? See "AI first draft" in the README.`);
     throw new AppError(503, "AI_OFFLINE", "The AI writer is offline right now. Try again in a few minutes.");
+  }
+  if (err instanceof AiServiceError) {
+    console.error(err.message);
+    throw new AppError(502, "AI_UNAVAILABLE", err.reason);
   }
   console.error("AI request failed", err);
   throw new AppError(502, "AI_UNAVAILABLE", "The AI writer is not responding. Try again in a minute.");
@@ -174,6 +178,10 @@ async function writeDraft(
     if (err instanceof AiOfflineError) {
       console.error(`${err.message}. Is it running? See "AI first draft" in the README.`);
       throw new AppError(503, "AI_OFFLINE", "The AI writer is offline right now. Your answers are saved; try again in a few minutes.");
+    }
+    if (err instanceof AiServiceError) {
+      console.error(err.message);
+      throw new AppError(502, "AI_UNAVAILABLE", err.reason);
     }
     console.error("AI draft failed", err);
     throw new AppError(502, "AI_UNAVAILABLE", "The AI writer is not responding. Try again in a minute.");

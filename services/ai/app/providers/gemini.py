@@ -8,9 +8,9 @@ extra package is needed.
 
 Settings (services/ai/.env, or the service's Environment on Render):
   GEMINI_API_KEY   a key from Google AI Studio (aistudio.google.com/apikey)
-  GEMINI_MODEL     optional, default gemini-flash-latest (Google's alias for its
-                   newest Flash model). On the free tier, gemini-flash-lite-latest
-                   allows more requests a day.
+  GEMINI_MODEL     optional, default gemini-flash-lite-latest (Google's alias for
+                   its newest Flash-Lite model: quick, and the most free requests a
+                   day). gemini-flash-latest writes a little better but can be slow.
 
 Note: on Google's free tier, Google may use what is sent to improve its
 products. Switch to a paid Google project, or another provider, before real
@@ -29,7 +29,7 @@ from ..models import DraftReply, DraftRequest, RewriteReply, RewriteRequest, Usa
 from ..prompt import build_prompt, build_rewrite_prompt
 from .fake import keep
 
-DEFAULT_MODEL = "gemini-flash-latest"
+DEFAULT_MODEL = "gemini-flash-lite-latest"
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 # Gemini's reply shape (an OpenAPI-style schema). Keys are only known per request,
@@ -56,15 +56,19 @@ Send = Callable[[str, dict, dict], tuple[int, dict]]
 def send_http(url: str, body: dict, headers: dict) -> tuple[int, dict]:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
     try:
-        # One minute per request is plenty for a site draft.
-        with urllib.request.urlopen(req, timeout=60) as res:
+        # Under the Node API's 90-second wait, so a slow reply ends here with a clear message.
+        with urllib.request.urlopen(req, timeout=80) as res:
             return res.status, json.loads(res.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:
             return e.code, json.loads(e.read() or b"{}")
         except ValueError:
             return e.code, {}
-    except (urllib.error.URLError, TimeoutError):
+    except TimeoutError:
+        raise HTTPException(504, "The AI writer took too long. Try again, or with fewer services.")
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, TimeoutError):
+            raise HTTPException(504, "The AI writer took too long. Try again, or with fewer services.")
         raise HTTPException(503, "Could not reach the AI writer. Check the internet connection.")
 
 

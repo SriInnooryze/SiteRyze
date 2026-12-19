@@ -17,6 +17,20 @@ export interface AiClient {
 /** The service could not be reached at all (not running, wrong address, timed out). */
 export class AiOfflineError extends Error {}
 
+/**
+ * The service answered with an error and an owner-facing reason (FastAPI's `detail`),
+ * e.g. "The AI writer's free daily limit is used up". Those reasons are fixed texts
+ * written in services/ai, so they are safe to show.
+ */
+export class AiServiceError extends Error {
+  constructor(
+    public status: number,
+    public reason: string,
+  ) {
+    super(`AI service returned ${status}: ${reason}`);
+  }
+}
+
 class HttpAiClient implements AiClient {
   constructor(
     private baseUrl: string,
@@ -56,7 +70,13 @@ class HttpAiClient implements AiClient {
       if (err instanceof Error && err.name === "TimeoutError") throw err;
       throw new AiOfflineError(`AI service at ${this.baseUrl} is not reachable`, { cause: err });
     }
-    if (!res.ok) throw new Error(`AI service returned ${res.status}`);
+    if (!res.ok) {
+      const detail = await res.json().then((b: { detail?: unknown }) => b?.detail, () => undefined);
+      // Only short plain-text reasons; validation errors (lists) stay generic.
+      // 401 = AI_SERVICE_KEY differs between the two services: a setup fault, not the owner's.
+      if (res.status !== 401 && typeof detail === "string" && detail.length <= 300) throw new AiServiceError(res.status, detail);
+      throw new Error(`AI service returned ${res.status}`);
+    }
     return res.json();
   }
 }

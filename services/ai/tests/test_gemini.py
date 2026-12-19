@@ -49,7 +49,7 @@ def test_sends_rules_and_facts_with_a_fixed_reply_shape_and_key_in_header():
     p, stub = provider(res=answer(slots(("/::home-hero::buttonText", "Request a quote"))))
     p.draft(DraftRequest.model_validate(REQUEST))
     url, body, headers = stub.calls[0]
-    assert url.endswith("/models/gemini-flash-latest:generateContent")
+    assert url.endswith("/models/gemini-flash-lite-latest:generateContent")
     assert "key=" not in url and headers["x-goog-api-key"] == "test-key-not-real"
     assert "Use ONLY the facts in OWNER FACTS" in body["systemInstruction"]["parts"][0]["text"]
     assert "hydraulic seals and gaskets" in body["contents"][0]["parts"][0]["text"]
@@ -115,10 +115,10 @@ def test_missing_key_fails_without_calling_google(monkeypatch):
 
 
 def test_model_can_be_changed(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-flash-lite-latest")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-flash-latest")
     p, stub = provider(res=answer(slots()))
     p.draft(DraftRequest.model_validate(REQUEST))
-    assert "/models/gemini-flash-lite-latest:" in stub.calls[0][0]
+    assert "/models/gemini-flash-latest:" in stub.calls[0][0]
 
 
 def test_rewrite_keeps_only_known_fields_and_passes_the_note():
@@ -141,3 +141,17 @@ def test_provider_is_picked_by_setting(monkeypatch):
 
     monkeypatch.setenv("AI_PROVIDER", "gemini")
     assert get_provider().name == "gemini"
+
+
+def test_slow_google_reply_becomes_a_clear_timeout(monkeypatch):
+    import urllib.request
+
+    from app.providers import gemini
+
+    def slow(*args, **kwargs):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(urllib.request, "urlopen", slow)
+    with pytest.raises(HTTPException) as err:
+        gemini.send_http("https://example.invalid", {}, {})
+    assert err.value.status_code == 504 and "too long" in err.value.detail

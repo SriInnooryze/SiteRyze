@@ -2,7 +2,7 @@ import { applyDraft, buildDraftRequest, buildInitialContent, industrialSupplier,
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
-import { AiOfflineError, setAiClient, type AiClient } from "../src/integrations/aiService";
+import { AiOfflineError, AiServiceError, setAiClient, type AiClient } from "../src/integrations/aiService";
 import { prisma } from "../src/lib/prisma";
 
 const app = createApp();
@@ -161,6 +161,21 @@ describe("AI draft endpoint", () => {
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe("AI_OFFLINE");
     // Nothing was used up.
+    expect(await prisma.aiUsage.count()).toBe(0);
+  });
+
+  it("shows the AI service's own reason when it gives one", async () => {
+    const limitAi: AiClient = {
+      ...offlineAi,
+      draft: async () => {
+        throw new AiServiceError(503, "The AI writer's free daily limit is used up. Try again later.");
+      },
+      isOnline: async () => true,
+    };
+    setAiClient(limitAi);
+    const res = await request(app).post(`/api/ai/sites/${siteA}/draft`).set(auth(a)).send({ facts });
+    expect(res.status).toBe(502);
+    expect(res.body.error).toMatchObject({ code: "AI_UNAVAILABLE", message: "The AI writer's free daily limit is used up. Try again later." });
     expect(await prisma.aiUsage.count()).toBe(0);
   });
 
